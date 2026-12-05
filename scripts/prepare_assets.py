@@ -84,6 +84,72 @@ def key_to_rgba(src_path: str, size: int, clear_center: bool = False) -> Image.I
     return canvas
 
 
+def key_rect_to_rgba(
+    src_path: str, max_w: int, max_h: int, trim_margin: int = 2, square_pad: bool = False
+) -> Image.Image:
+    """Flood-fill white background, trim whitespace, and fit inside (max_w, max_h)."""
+    im = Image.open(src_path).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    visited = [[False] * w for _ in range(h)]
+    q: deque[tuple[int, int]] = deque()
+
+    def push(x: int, y: int) -> None:
+        if 0 <= x < w and 0 <= y < h and not visited[y][x]:
+            r, g, b, _ = px[x, y]
+            if is_bg(r, g, b):
+                visited[y][x] = True
+                q.append((x, y))
+
+    for x in range(w):
+        push(x, 0)
+        push(x, h - 1)
+    for y in range(h):
+        push(0, y)
+        push(w - 1, y)
+
+    while q:
+        x, y = q.popleft()
+        r, g, b, _ = px[x, y]
+        px[x, y] = (r, g, b, 0)
+        if x > 0:
+            push(x - 1, y)
+        if x < w - 1:
+            push(x + 1, y)
+        if y > 0:
+            push(x, y - 1)
+        if y < h - 1:
+            push(x, y + 1)
+
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            if visited[y][x - 1] or visited[y][x + 1] or visited[y - 1][x] or visited[y + 1][x]:
+                lum = (r + g + b) / 3.0
+                if lum > 202:
+                    na = max(0, min(255, int(round((255.0 - lum) * 3.4))))
+                    px[x, y] = (max(0, int(r * 0.88)), max(0, int(g * 0.88)), max(0, int(b * 0.88)), na)
+
+    bbox = im.getbbox()
+    if bbox:
+        l, t, r_b, b_b = bbox
+        im = im.crop((
+            max(0, l - trim_margin),
+            max(0, t - trim_margin),
+            min(w, r_b + trim_margin),
+            min(h, b_b + trim_margin),
+        ))
+    im.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+    if square_pad:
+        side = max(max_w, max_h)
+        sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2), im)
+        return sq
+    return im
+
+
 def build_cherub_crest(frame_rgba: Image.Image) -> None:
     """Extract top winged cherub & golden acanthus scroll crown with feathered edges."""
     w_f, h_f = frame_rgba.size
@@ -278,6 +344,20 @@ def main() -> None:
     print("OK procedural oil pupil: giuseppe-pupil.webp")
     build_glint_textures()
     print("OK procedural oil glints: giuseppe-glint-main.webp, giuseppe-glint-sec.webp, giuseppe-glint-star.webp")
+
+    # Custom UI ornaments (when present in legacy/assets-raw)
+    extras = [
+        ("modal-crest.png", "modal-crest.webp", 520, 180, 4, False),
+        ("wax-seal.png", "wax-seal.webp", 280, 280, 4, True),
+        ("corner-ornament.png", "corner-ornament.webp", 220, 220, 2, False),
+        ("arcimboldo-medallion.png", "arcimboldo-medallion.webp", 400, 400, 6, True),
+    ]
+    for src_name, out_name, mw, mh, pad, sq in extras:
+        src_p = os.path.join(RAW_DIR, src_name)
+        if os.path.exists(src_p):
+            res = key_rect_to_rgba(src_p, mw, mh, trim_margin=pad, square_pad=sq)
+            res.save(os.path.join(OUT_DIR, out_name), "WEBP", quality=92, method=6)
+            print(f"OK ornament: {out_name} {res.size}")
 
 
 if __name__ == "__main__":

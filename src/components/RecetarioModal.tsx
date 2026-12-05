@@ -66,7 +66,7 @@ export function RecetarioModal({
 
             <div className="modal-cherub-bar" aria-hidden="true">
               <span className="filigree-rule" />
-              <img className="cherub-crest" src="/assets/cherub-crest.webp" alt="" />
+              <img className="cherub-crest" src="/assets/modal-crest.webp" alt="" />
               <span className="filigree-rule" />
             </div>
 

@@ -693,16 +693,37 @@ export function drawInkBlot(
   ctx.restore();
 }
 
+let waxSealImg: HTMLImageElement | null = null;
+function getWaxSealImage(): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!waxSealImg) {
+    waxSealImg = new Image();
+    waxSealImg.decoding = 'async';
+    waxSealImg.src = '/assets/wax-seal.webp';
+  }
+  return waxSealImg.complete && waxSealImg.naturalWidth > 0 ? waxSealImg : null;
+}
+
 export function drawWaxSeal(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  sealR = 16,
+  sealR = 17,
   popScale = 1
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(popScale, popScale);
+  const sealImg = getWaxSealImage();
+  if (sealImg) {
+    const sz = sealR * 2.55;
+    ctx.shadowColor = 'rgba(20,18,16,0.28)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+    ctx.drawImage(sealImg, -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+    return;
+  }
   ctx.beginPath();
   for (let i = 0; i <= 64; i++) {
     const a = (i / 64) * Math.PI * 2;

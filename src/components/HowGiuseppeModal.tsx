@@ -54,7 +54,7 @@ export function HowGiuseppeModal({ open, onClose }: HowGiuseppeModalProps) {
 
             <div className="modal-cherub-bar" aria-hidden="true">
               <span className="filigree-rule" />
-              <img className="cherub-crest" src="/assets/cherub-crest.webp" alt="" />
+              <img className="cherub-crest" src="/assets/modal-crest.webp" alt="" />
               <span className="filigree-rule" />
             </div>
 
@@ -70,16 +70,25 @@ export function HowGiuseppeModal({ open, onClose }: HowGiuseppeModalProps) {
               </button>
             </div>
 
-            <p className="lead">
-              Inspirado en <strong>Giuseppe Arcimboldo</strong>, quien componía retratos enteros con
-              frutas y hortalizas, el algoritmo chileno de NotCo recompone alimentos cotidianos usando
-              únicamente moléculas del reino vegetal.
-            </p>
-            <p>
-              En lugar de copiar ingredientes por intuición culinaria tradicional, Giuseppe lee cada
-              alimento como un mapa funcional de aromas, emulsiones, pigmentos y fibras, y cruza
-              especies botánicas para reconstruir esa experiencia sensorial sin origen animal.
-            </p>
+            <div className="how-intro-row">
+              <img
+                className="how-arcimboldo-img"
+                src="/assets/arcimboldo-medallion.webp"
+                alt="Emblema botánico inspirado en Giuseppe Arcimboldo"
+              />
+              <div>
+                <p className="lead">
+                  Inspirado en <strong>Giuseppe Arcimboldo</strong>, quien componía retratos enteros con
+                  frutas y hortalizas, el algoritmo chileno de NotCo recompone alimentos cotidianos usando
+                  únicamente moléculas del reino vegetal.
+                </p>
+                <p>
+                  En lugar de copiar ingredientes por intuición culinaria tradicional, Giuseppe lee cada
+                  alimento como un mapa funcional de aromas, emulsiones, pigmentos y fibras, y cruza
+                  especies botánicas para reconstruir esa experiencia sensorial sin origen animal.
+                </p>
+              </div>
+            </div>
 
             <div className="how-steps-grid" aria-label="Etapas del método Giuseppe">
               {HOW_GIUSEPPE_STEPS.map((step) => (

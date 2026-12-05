@@ -654,17 +654,20 @@ body {
 
 .diamond {
   position: absolute;
-  font-size: 10px;
-  line-height: 1;
-  color: var(--gold);
-  opacity: 0.85;
+  width: 24px;
+  height: 24px;
+  font-size: 0;
+  color: transparent;
+  background: url('/assets/corner-ornament.webp') no-repeat top left / contain;
+  opacity: 0.9;
   user-select: none;
+  pointer-events: none;
 }
 
-.diamond.tl { top: 10px; left: 11px; }
-.diamond.tr { top: 10px; right: 11px; }
-.diamond.bl { bottom: 10px; left: 11px; }
-.diamond.br { bottom: 10px; right: 11px; }
+.diamond.tl { top: 6px; left: 6px; }
+.diamond.tr { top: 6px; right: 6px; transform: scaleX(-1); }
+.diamond.bl { bottom: 6px; left: 6px; transform: scaleY(-1); }
+.diamond.br { bottom: 6px; right: 6px; transform: scale(-1, -1); }
 
 .plate-modal h2 {
   font-family: var(--display);
@@ -1690,6 +1693,21 @@ body {
   padding: clamp(16px, 2.5dvh, 24px) 26px;
 }
 
+.how-intro-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.how-arcimboldo-img {
+  width: 82px;
+  height: 82px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(20, 18, 16, 0.16));
+}
+
 .how-steps-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1848,7 +1866,22 @@ body {
     min-height: 44px;
     min-width: 44px;
   }
-  .how-steps-grid {
+  .how-intro-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.how-arcimboldo-img {
+  width: 82px;
+  height: 82px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(20, 18, 16, 0.16));
+}
+
+.how-steps-grid {
     grid-template-columns: 1fr;
   }
   .glossary-grid {

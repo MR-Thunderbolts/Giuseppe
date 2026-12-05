@@ -593,11 +593,11 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
                 <image
                   id="g-iris-oil"
                   href="/assets/giuseppe-iris.webp"
-                  x="-72"
-                  y="-72"
-                  width="144"
-                  height="144"
-                  style={{ mixBlendMode: 'multiply', opacity: 0.32 }}
+                  x="-59"
+                  y="-59"
+                  width="118"
+                  height="118"
+                  style={{ mixBlendMode: 'multiply', opacity: 0.78 }}
                 />
               </g>
 

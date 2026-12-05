@@ -52,7 +52,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
 
             <div className="modal-cherub-bar" aria-hidden="true">
               <span className="filigree-rule" />
-              <img className="cherub-crest" src="/assets/cherub-crest.webp" alt="" />
+              <img className="cherub-crest" src="/assets/modal-crest.webp" alt="" />
               <span className="filigree-rule" />
             </div>
 
@@ -182,37 +182,12 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                         <div className="prev-node prev-pina">
                           <img src="/assets/pina.webp" alt="Piña" />
                         </div>
-                        <svg className="prev-wax-svg" viewBox="0 0 60 60" aria-hidden="true">
-                          <g stroke="#C59B43" strokeWidth="1.6" strokeLinecap="round" opacity="0.85">
-                            <line x1="30" y1="2" x2="30" y2="8" />
-                            <line x1="30" y1="52" x2="30" y2="58" />
-                            <line x1="2" y1="30" x2="8" y2="30" />
-                            <line x1="52" y1="30" x2="58" y2="30" />
-                            <line x1="10" y1="10" x2="15" y2="15" />
-                            <line x1="45" y1="45" x2="50" y2="50" />
-                            <line x1="50" y1="10" x2="45" y2="15" />
-                            <line x1="15" y1="45" x2="10" y2="50" />
-                          </g>
-                          <path
-                            d="M30 11 C34 11 36 13 39 14 C42 15 45 17 45 21 C48 24 49 27 48 30 C49 33 48 36 45 39 C45 43 42 45 39 46 C36 47 34 49 30 49 C26 49 24 47 21 46 C18 45 15 43 15 39 C12 36 11 33 12 30 C11 27 12 24 15 21 C15 17 18 15 21 14 C24 13 26 11 30 11 Z"
-                            fill="#B72B22"
-                            stroke="#7A1A14"
-                            strokeWidth="1"
-                          />
-                          <circle
-                            cx="30"
-                            cy="30"
-                            r="13"
-                            fill="none"
-                            stroke="#F5DF9A"
-                            strokeWidth="1"
-                            opacity="0.72"
-                          />
-                          <path
-                            d="M30 22 L32 28 L38 30 L32 32 L30 38 L28 32 L22 30 L28 28 Z"
-                            fill="#F5DF9A"
-                          />
-                        </svg>
+                        <img
+                          className="prev-wax-svg"
+                          src="/assets/wax-seal.webp"
+                          alt=""
+                          aria-hidden="true"
+                        />
                         <div className="prev-node prev-repollo">
                           <img src="/assets/repollo.webp" alt="Repollo" />
                         </div>

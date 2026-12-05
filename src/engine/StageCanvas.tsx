@@ -1067,8 +1067,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 const dx = m.x - n.x;
                 const dy = m.y - n.y;
                 const d = Math.hypot(dx, dy) || 1;
-                fx += (dx / d) * (d - nodeR * 3.5) * 60;
-                fy += (dy / d) * (d - nodeR * 3.5) * 60;
+                fx += (dx / d) * (d - nodeR * 3.95) * 60;
+                fy += (dy / d) * (d - nodeR * 3.95) * 60;
               }
             } else {
               const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * floatAmp;
@@ -1089,7 +1089,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               const dx = m.x - n.x;
               const dy = m.y - n.y;
               const d = Math.hypot(dx, dy) || 1;
-              const rest = nodeR * 3.5;
+              const rest = nodeR * 3.95;
               fx += (dx / d) * (d - rest) * 64;
               fy += (dy / d) * (d - rest) * 64;
             } else if (m) {
@@ -1130,7 +1130,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                     ((p.a === n.id && p.b === o.id) ||
                       (p.b === n.id && p.a === o.id))
                 ));
-            const min = pairLinked ? nodeR * 3.05 : nodeR * 2.25;
+            const min = pairLinked ? nodeR * 3.45 : nodeR * 2.25;
             if (sd < min) {
               const f = (min - sd) * 58;
               fx += (sx / sd) * f;
@@ -1539,6 +1539,39 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           ctx.restore();
         }
 
+        if (!S.complete || imp < 1) {
+          for (const n of nodes) {
+            if (n.drag === null) {
+              drawBotanicalNode(ctx, n, {
+                nodeR,
+                alpha: 1 - imp * 0.75,
+                scale: 1 - imp * 0.7,
+                time: S.time,
+                anomShake: S.anomShake,
+                bonded: isNodeBonded(n, isLab),
+                linked: isNodeLinked(n, isLab),
+                complete: S.complete,
+                img: cutouts[n.id],
+              });
+            }
+          }
+          for (const n of nodes) {
+            if (n.drag !== null) {
+              drawBotanicalNode(ctx, n, {
+                nodeR,
+                alpha: 1,
+                scale: 1,
+                time: S.time,
+                anomShake: S.anomShake,
+                bonded: isNodeBonded(n, isLab),
+                linked: isNodeLinked(n, isLab),
+                complete: S.complete,
+                img: cutouts[n.id],
+              });
+            }
+          }
+        }
+
         if (!S.complete || imp < 0.85) {
           for (const k of Object.keys(activePairs)) {
             if (!S.bonds[k]) continue;
@@ -1551,7 +1584,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             const pT = S.bondPop[k] ?? 1;
             const pop =
               (pT < 1 ? 1 + 0.35 * Math.sin(pT * Math.PI) : 1) * (1 - imp * 0.9);
-            drawWaxSeal(ctx, mx, my, 15, pop);
+            drawWaxSeal(ctx, mx, my, 17, pop);
           }
         }
 
@@ -1582,39 +1615,6 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               ctx.textBaseline = 'middle';
               ctx.fillText(txt, mx, my - 1);
               ctx.restore();
-            }
-          }
-        }
-
-        if (!S.complete || imp < 1) {
-          for (const n of nodes) {
-            if (n.drag === null) {
-              drawBotanicalNode(ctx, n, {
-                nodeR,
-                alpha: 1 - imp * 0.75,
-                scale: 1 - imp * 0.7,
-                time: S.time,
-                anomShake: S.anomShake,
-                bonded: isNodeBonded(n, isLab),
-                linked: isNodeLinked(n, isLab),
-                complete: S.complete,
-                img: cutouts[n.id],
-              });
-            }
-          }
-          for (const n of nodes) {
-            if (n.drag !== null) {
-              drawBotanicalNode(ctx, n, {
-                nodeR,
-                alpha: 1,
-                scale: 1,
-                time: S.time,
-                anomShake: S.anomShake,
-                bonded: isNodeBonded(n, isLab),
-                linked: isNodeLinked(n, isLab),
-                complete: S.complete,
-                img: cutouts[n.id],
-              });
             }
           }
         }
