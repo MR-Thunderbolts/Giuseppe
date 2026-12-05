@@ -26,13 +26,13 @@ interface EmotionParams {
 }
 
 const EMOTIONS: Record<EmotionName, EmotionParams> = {
-  idle: { cheek: 0.2, pupil: 1.08, ringSpd: 1.0, irisY: 1.0, shutter: 0.05, wob: 0, happy: 0.06 },
-  curious: { cheek: 0.14, pupil: 1.2, ringSpd: 1.6, irisY: 1.03, shutter: 0.04, wob: 0, happy: 0.04 },
-  suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.3, wob: 0, happy: 0.0 },
+  idle: { cheek: 0.2, pupil: 1.08, ringSpd: 1.0, irisY: 1.0, shutter: 0.1, wob: 0, happy: 0.06 },
+  curious: { cheek: 0.14, pupil: 1.2, ringSpd: 1.6, irisY: 1.03, shutter: 0.06, wob: 0, happy: 0.04 },
+  suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.34, wob: 0, happy: 0.0 },
   analyzing: { cheek: 0.22, pupil: 1.22, ringSpd: 4.8, irisY: 1.04, shutter: 0.04, wob: 0, happy: 0.12 },
   bonded: { cheek: 0.92, pupil: 1.24, ringSpd: 2.5, irisY: 0.92, shutter: 0.02, wob: 0, happy: 0.65 },
   synthesis: { cheek: 1.24, pupil: 1.38, ringSpd: 3.8, irisY: 0.94, shutter: 0.0, wob: 0, happy: 1.0 },
-  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.62, wob: 1, happy: 0.0 },
+  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.64, wob: 1, happy: 0.0 },
 };
 
 interface RigState {
@@ -51,6 +51,7 @@ interface RigState {
   lidRot: SpringVar;
   ringAng: number;
   blinkT: number;
+  blinkDur: number;
   doubleBlink: number;
   blinkGap: number;
   nextBlink: number;
@@ -121,7 +122,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
     const glintsRef = useRef<SVGGElement | null>(null);
     const glintAccentRef = useRef<SVGCircleElement | null>(null);
     const happyGlintsRef = useRef<SVGGElement | null>(null);
-    const bladeRefs = useRef<(SVGPathElement | null)[]>([]);
+    const bladeRefs = useRef<(SVGGElement | null)[]>([]);
 
     const rigStateRef = useRef<RigState>({
       eyeX: 0,
@@ -139,6 +140,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
       lidRot: { x: 0, v: 0 },
       ringAng: 0,
       blinkT: 0,
+      blinkDur: 0.26,
       doubleBlink: 0,
       blinkGap: 0,
       nextBlink: 3.8,
@@ -185,7 +187,8 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           } else {
             s.forcedMood = 'bonded';
             s.moodTimer = 1.6;
-            s.blinkT = 0.12;
+            s.blinkDur = 0.22;
+            s.blinkT = 0.22;
             s.doubleBlink = 1;
             s.nodT = 0.52;
             s.sx.v += 0.14;
@@ -288,19 +291,12 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             0.16,
             0.72
           );
-          const shutTarget =
-            e.shutter +
-            Math.sin(tNow * 1.7) * 0.02 +
-            Math.sin(s.switchPulse * Math.PI) * 0.42;
-          const shut = spring(s.shutter, clamp(shutTarget, 0, 0.85), 0.18, 0.72);
-          const happyAmt = spring(s.happy, e.happy, 0.14, 0.72);
-          const enterSc = spring(s.introScale, 1, 0.14, 0.68);
-
-          // Blink & double-blink cadence
+          // Mechanical 8-blade iris shutter + blink cadence
           s.nextBlink -= dt;
           if (s.nextBlink <= 0) {
-            s.blinkT = 0.14;
-            s.nextBlink = 3.6 + Math.random() * 2.4;
+            s.blinkDur = 0.26;
+            s.blinkT = 0.26;
+            s.nextBlink = 3.2 + Math.random() * 2.2;
           }
           if (s.blinkT > 0) {
             s.blinkT = Math.max(0, s.blinkT - dt);
@@ -311,12 +307,26 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             s.blinkGap = Math.max(0, s.blinkGap - dt);
             if (s.blinkGap === 0 && s.doubleBlink > 0) {
               s.doubleBlink--;
-              s.blinkT = 0.12;
+              s.blinkDur = 0.22;
+              s.blinkT = 0.22;
             }
           }
-          const blinkDip =
-            s.blinkT > 0 ? Math.sin((s.blinkT / 0.14) * Math.PI) : 0;
-          const iy = spring(s.irisY, blinkDip > 0.1 ? 0.06 : e.irisY, 0.26, 0.64);
+          const blinkCurve =
+            s.blinkT > 0
+              ? Math.pow(Math.sin((s.blinkT / Math.max(0.01, s.blinkDur)) * Math.PI), 0.72)
+              : 0;
+          const shutTarget = Math.max(
+            e.shutter +
+              Math.sin(tNow * 1.7) * 0.015 +
+              Math.sin(s.switchPulse * Math.PI) * 0.65,
+            blinkCurve
+          );
+          const kShut = s.blinkT > 0 ? 0.48 : 0.2;
+          const dShut = s.blinkT > 0 ? 0.58 : 0.72;
+          const shut = spring(s.shutter, clamp(shutTarget, 0, 1), kShut, dShut);
+          const happyAmt = spring(s.happy, e.happy, 0.14, 0.72);
+          const enterSc = spring(s.introScale, 1, 0.14, 0.68);
+          const iy = spring(s.irisY, e.irisY, 0.22, 0.68);
 
           s.ringAng += dt * (0.14 * e.ringSpd + s.switchPulse * 3.2);
           const deg = ((s.ringAng * 180) / Math.PI) % 360;
@@ -367,13 +377,14 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
                 (s.shakeT / 0.55)
               : 0;
 
-          // Asymmetric upper eyelid (suspicious tilt vs. analyzing focus vs. open)
-          const tgtLidY =
+          // Asymmetric upper eyelid hood + sympathetic blink dip
+          const baseLidY =
             activeEmotion === 'suspicious'
-              ? 7
+              ? 14
               : activeEmotion === 'analyzing'
-                ? 1
-                : -28;
+                ? 4
+                : -12;
+          const tgtLidY = baseLidY + blinkCurve * 7;
           const tgtLidRot =
             activeEmotion === 'suspicious' ? (targetX < s.eyeX ? -6.5 : 6.5) : 0;
           const lidY = spring(s.lidY, tgtLidY, 0.2, 0.7);
@@ -420,10 +431,13 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             'transform',
             `translate(0 ${(38 - cheek * 36).toFixed(2)})`
           );
-          glintsRef.current?.setAttribute(
-            'transform',
-            `translate(${(gx * 0.45).toFixed(2)} ${(gy * 0.45).toFixed(2)})`
-          );
+          if (glintsRef.current) {
+            glintsRef.current.style.opacity = clamp(1 - shut * 1.25, 0, 1).toFixed(3);
+            glintsRef.current.setAttribute(
+              'transform',
+              `translate(${(gx * 0.45).toFixed(2)} ${(gy * 0.45).toFixed(2)})`
+            );
+          }
 
           const starOpacity = clamp(happyAmt * 1.15, 0, 1);
           const starScale =
@@ -436,11 +450,11 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             );
           }
 
-          const bladeSwing = 36 - shut * 64;
+          const alphaDeg = -108 + clamp(shut, 0, 1) * 94;
           for (let i = 0; i < 8; i++) {
             bladeRefs.current[i]?.setAttribute(
               'transform',
-              `rotate(${(i * 45).toFixed(1)}) rotate(${bladeSwing.toFixed(2)} 42 42)`
+              `rotate(${alphaDeg.toFixed(2)})`
             );
           }
         },
@@ -671,19 +685,24 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
               fill="url(#g-socket-grad)"
             />
 
-            <g id="g-shutter" transform="translate(110 110)" filter="url(#oil-grain)">
+            <g id="g-shutter" transform="translate(110 110)">
               {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-                <path
-                  key={i}
-                  ref={(el) => {
-                    bladeRefs.current[i] = el;
-                  }}
-                  id={`g-blade-${i}`}
-                  d="M10 -66 L72 -66 L72 18 Q40 -10 10 -66 Z"
-                  fill="#1E1B18"
-                  stroke="#C59B43"
-                  strokeWidth="0.95"
-                />
+                <g key={i} transform={`rotate(${i * 45}) translate(68 0)`}>
+                  <g
+                    ref={(el) => {
+                      bladeRefs.current[i] = el;
+                    }}
+                    id={`g-blade-${i}`}
+                  >
+                    <image
+                      href="/assets/giuseppe-blade.webp"
+                      x="-86"
+                      y="-44"
+                      width="88"
+                      height="88"
+                    />
+                  </g>
+                </g>
               ))}
             </g>
 
@@ -692,13 +711,13 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
               id="g-upper-lid"
               style={{ transformOrigin: '110px 44px' }}
             >
-              <path d="M18 6 L202 6 L202 52 Q110 68 18 52 Z" fill="#181614" />
-              <path
-                d="M32 52 Q110 68 188 52"
-                fill="none"
-                stroke="url(#g-gold)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
+              <path d="M18 -24 L202 -24 L202 38 Q110 14 18 38 Z" fill="#181614" />
+              <image
+                href="/assets/giuseppe-eyelid.webp"
+                x="24"
+                y="-8"
+                width="172"
+                height="72"
               />
             </g>
 
@@ -707,12 +726,12 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
                 d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
                 fill="#181614"
               />
-              <path
-                d="M36 180 Q110 124 184 180"
-                fill="none"
-                stroke="url(#g-gold)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
+              <image
+                href="/assets/giuseppe-eyelid.webp"
+                x="24"
+                y="122"
+                width="172"
+                height="72"
               />
             </g>
           </g>

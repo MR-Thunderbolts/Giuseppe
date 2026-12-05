@@ -152,6 +152,22 @@ export function MiniGiuseppeEye({
           fill={`url(#${socketGradId})`}
         />
 
+        <g transform="translate(110 110)">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <g key={i} transform={`rotate(${i * 45}) translate(68 0)`}>
+              <g className={happyLoop ? 'mini-shutter-blade' : 'mini-shutter-rest'}>
+                <image
+                  href="/assets/giuseppe-blade.webp"
+                  x="-86"
+                  y="-44"
+                  width="88"
+                  height="88"
+                />
+              </g>
+            </g>
+          ))}
+        </g>
+
         <g
           className={happyLoop ? 'prev-cheek-smile' : undefined}
           transform={happyLoop ? undefined : 'translate(0 30)'}
@@ -160,12 +176,12 @@ export function MiniGiuseppeEye({
             d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
             fill="#181614"
           />
-          <path
-            d="M36 180 Q110 124 184 180"
-            fill="none"
-            stroke={`url(#${goldGradId})`}
-            strokeWidth="2.4"
-            strokeLinecap="round"
+          <image
+            href="/assets/giuseppe-eyelid.webp"
+            x="24"
+            y="122"
+            width="172"
+            height="72"
           />
         </g>
       </g>

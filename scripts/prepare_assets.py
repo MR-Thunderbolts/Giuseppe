@@ -351,6 +351,8 @@ def main() -> None:
         ("wax-seal.png", "wax-seal.webp", 280, 280, 4, True),
         ("corner-ornament.png", "corner-ornament.webp", 220, 220, 2, False),
         ("arcimboldo-medallion.png", "arcimboldo-medallion.webp", 400, 400, 6, True),
+        ("giuseppe-blade.png", "giuseppe-blade.webp", 240, 240, 1, True),
+        ("giuseppe-eyelid.png", "giuseppe-eyelid.webp", 440, 175, 2, False),
     ]
     for src_name, out_name, mw, mh, pad, sq in extras:
         src_p = os.path.join(RAW_DIR, src_name)

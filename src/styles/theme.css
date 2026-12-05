@@ -1998,7 +1998,28 @@ body {
   }
 }
 
+.mini-shutter-rest {
+  transform: rotate(-98deg);
+}
+
+.mini-shutter-blade {
+  animation: miniShutterBlink 4.6s ease-in-out infinite;
+}
+
+@keyframes miniShutterBlink {
+  0%, 40%, 54%, 100% {
+    transform: rotate(-98deg);
+  }
+  46%, 48% {
+    transform: rotate(-14deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mini-shutter-blade {
+    animation: none !important;
+    transform: rotate(-98deg);
+  }
   .onb-hero-orbit,
   .onb-float-botanical,
   .prev-pina,
