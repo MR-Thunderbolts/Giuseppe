@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomBar } from './components/BottomBar';
 import { CodexSprite } from './components/CodexIcons';
 import { GiuseppeRig } from './components/GiuseppeRig';
+import { HowGiuseppeModal } from './components/HowGiuseppeModal';
 import { MarginaliaCard } from './components/MarginaliaCard';
 import { Masthead } from './components/Masthead';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -13,6 +14,8 @@ import { StageCanvas } from './engine/StageCanvas';
 import type {
   EyeMetrics,
   HudSnapshot,
+  IngredientKey,
+  KeyboardNodeInfo,
   MarginaliaPayload,
   ProductKey,
   RigHandle,
@@ -25,7 +28,10 @@ export function App() {
   const [started, setStarted] = useState(false);
   const [introOpen, setIntroOpen] = useState(true);
   const [synthesisOpen, setSynthesisOpen] = useState(false);
+  const [labCelebration, setLabCelebration] = useState(false);
+  const [labMastered, setLabMastered] = useState(false);
   const [recetarioOpen, setRecetarioOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   const [archived, setArchived] = useState<Set<ProductKey>>(() => new Set());
   const [soundOn, setSoundOn] = useState(true);
 
@@ -35,7 +41,12 @@ export function App() {
     totalPairs: 2,
     convergence: 0,
     isLab: false,
+    axes: [],
+    isDragging: false,
   });
+
+  const [kbNodes, setKbNodes] = useState<KeyboardNodeInfo[]>([]);
+  const [kbSelectedId, setKbSelectedId] = useState<IngredientKey | null>(null);
 
   const [eyeMetrics, setEyeMetrics] = useState<EyeMetrics>({
     x: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500,
@@ -77,9 +88,14 @@ export function App() {
     return () => window.removeEventListener('resize', updateMh);
   }, [currentProd, labMode]);
 
-  // 1-Minute Demo Timer (URL ?demo=1 or keyboard D / R)
+  // 1-Minute Demo Timer (URL ?demo=1 or keyboard D / R when no modal is open)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (introOpen || synthesisOpen || recetarioOpen || howOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
       if (e.key === 'd' || e.key === 'D') {
         setDemoMode((prev) => {
           const next = !prev;
@@ -92,7 +108,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [demoMode]);
+  }, [demoMode, introOpen, synthesisOpen, recetarioOpen, howOpen]);
 
   useEffect(() => {
     if (!demoMode || !started) return;
@@ -161,7 +177,9 @@ export function App() {
     setStarted(true);
     setIntroOpen(false);
     setSynthesisOpen(false);
+    setLabCelebration(false);
     setRecetarioOpen(false);
+    setHowOpen(false);
     setLabMode(false);
     setCurrentProd(k);
   }, []);
@@ -171,7 +189,9 @@ export function App() {
     setStarted(true);
     setIntroOpen(false);
     setSynthesisOpen(false);
+    setLabCelebration(false);
     setRecetarioOpen(false);
+    setHowOpen(false);
     setLabMode((prev) => {
       const next = !prev;
       if (next) {
@@ -188,20 +208,25 @@ export function App() {
     });
   }, [handleMarginalia]);
 
-  const handleSynthesisReady = useCallback(
-    (prodKey: ProductKey) => {
-      setArchived((prev) => {
-        const next = new Set(prev);
-        next.add(prodKey);
-        return next;
-      });
-      setSynthesisOpen(true);
-    },
-    []
-  );
+  const handleSynthesisReady = useCallback((prodKey: ProductKey) => {
+    setArchived((prev) => {
+      const next = new Set(prev);
+      next.add(prodKey);
+      return next;
+    });
+    setLabCelebration(false);
+    setSynthesisOpen(true);
+  }, []);
+
+  const handleLabComplete = useCallback(() => {
+    setLabMastered(true);
+    setLabCelebration(true);
+    setSynthesisOpen(true);
+  }, []);
 
   const handleNextLamina = useCallback(() => {
     setSynthesisOpen(false);
+    setLabCelebration(false);
     const nextSku = PRODUCT_ORDER.find((k) => !archived.has(k) && k !== currentProd);
     if (nextSku) {
       setLabMode(false);
@@ -213,7 +238,13 @@ export function App() {
 
   const handleReplay = useCallback(() => {
     setSynthesisOpen(false);
+    setLabCelebration(false);
     stageRef.current?.resetLevel(true);
+  }, []);
+
+  const handleCloseSynthesis = useCallback(() => {
+    setSynthesisOpen(false);
+    setLabCelebration(false);
   }, []);
 
   const handleHint = useCallback(() => {
@@ -224,6 +255,7 @@ export function App() {
   const handleReset = useCallback(() => {
     organicAudio.init();
     setSynthesisOpen(false);
+    setLabCelebration(false);
     stageRef.current?.resetLevel(true);
   }, []);
 
@@ -237,10 +269,27 @@ export function App() {
   const handleOpenRecetario = useCallback(() => {
     organicAudio.init();
     setSynthesisOpen(false);
+    setLabCelebration(false);
+    setHowOpen(false);
     setRecetarioOpen(true);
   }, []);
 
+  const handleOpenHowGiuseppe = useCallback(() => {
+    organicAudio.init();
+    setRecetarioOpen(false);
+    setHowOpen(true);
+  }, []);
+
+  const handleKeyboardNodes = useCallback(
+    (list: KeyboardNodeInfo[], selectedId: IngredientKey | null) => {
+      setKbNodes(list);
+      setKbSelectedId(selectedId);
+    },
+    []
+  );
+
   const hideChrome = introOpen || synthesisOpen;
+  const hasBondedUnlinked = kbNodes.some((n) => n.bonded && !n.linked);
 
   return (
     <>
@@ -254,6 +303,7 @@ export function App() {
         hidden={hideChrome}
         onSelectProd={handleSelectProd}
         onOpenRecetario={handleOpenRecetario}
+        onOpenHowGiuseppe={handleOpenHowGiuseppe}
         onToggleLab={handleToggleLab}
         onHint={handleHint}
         onReset={handleReset}
@@ -271,19 +321,50 @@ export function App() {
         onHideMarginalia={handleHideMarginalia}
         onHudSnapshot={setHudSnapshot}
         onSynthesisReady={handleSynthesisReady}
+        onLabComplete={handleLabComplete}
         onEyeMetrics={setEyeMetrics}
+        onEyeClick={handleOpenHowGiuseppe}
+        onKeyboardNodes={handleKeyboardNodes}
       />
 
       <GiuseppeRig ref={rigRef} currentProd={currentProd} labMode={labMode} />
 
       <MarginaliaCard
         payload={margPayload}
-        visible={margVisible && !hideChrome && !recetarioOpen}
+        visible={margVisible && !hideChrome && !recetarioOpen && !howOpen}
         eyeMetrics={eyeMetrics}
         mastheadBottom={mastheadBottom}
+        isDragging={hudSnapshot.isDragging}
         onMouseEnter={handleMargMouseEnter}
         onMouseLeave={handleMargMouseLeave}
       />
+
+      {!hideChrome && !recetarioOpen && !howOpen && kbNodes.length > 0 && (
+        <nav className="kb-assist-bar" aria-label="Control por teclado de ingredientes">
+          {kbNodes.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={kbSelectedId === n.id ? 'is-selected' : undefined}
+              aria-pressed={kbSelectedId === n.id}
+              disabled={n.linked}
+              title={`${n.name}: ${n.sub}`}
+              onClick={() => stageRef.current?.selectKeyboardNode(n.id)}
+            >
+              {n.fig} · {n.name}
+              {n.linked ? ' (Integrado)' : n.bonded ? ' (Sellado)' : ''}
+            </button>
+          ))}
+          {hasBondedUnlinked && (
+            <button
+              type="button"
+              onClick={() => stageRef.current?.integrateBondedToEye()}
+            >
+              Integrar pareja en Giuseppe
+            </button>
+          )}
+        </nav>
+      )}
 
       <BottomBar
         currentProd={currentProd}
@@ -301,23 +382,36 @@ export function App() {
         open={synthesisOpen}
         prodKey={currentProd}
         archived={archived}
+        labCelebration={labCelebration}
         onNext={handleNextLamina}
         onOpenRecetario={handleOpenRecetario}
         onReplay={handleReplay}
+        onClose={handleCloseSynthesis}
       />
 
       <RecetarioModal
         open={recetarioOpen}
         archived={archived}
+        labMastered={labMastered}
         onClose={() => setRecetarioOpen(false)}
         onSelectProduct={(k) => {
           setRecetarioOpen(false);
           handleSelectProd(k);
         }}
+        onOpenHowGiuseppe={handleOpenHowGiuseppe}
       />
 
-      {/* Screen-reader product context announcement */}
-      <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+      <HowGiuseppeModal open={howOpen} onClose={() => setHowOpen(false)} />
+
+      <span
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0,0,0,0)',
+        }}
+      >
         {PRODUCTS[currentProd].sku}
       </span>
     </>

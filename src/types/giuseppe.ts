@@ -15,6 +15,16 @@ export type IngredientKey =
   | 'durazno'
   | 'choclo';
 
+export type FunctionalCategory =
+  | 'proteina'
+  | 'grasa'
+  | 'emulsionante'
+  | 'aroma'
+  | 'pigmento'
+  | 'fibra'
+  | 'acidez'
+  | 'distractor';
+
 export type EmotionName =
   | 'idle'
   | 'curious'
@@ -45,13 +55,18 @@ export type IconName =
 export interface IngredientMeta {
   name: string;
   sub: string;
+  latin: string;
+  category: FunctionalCategory;
+  why: string;
 }
 
 export interface PairDef {
   a: IngredientKey;
   b: IngredientKey;
+  axisLabel: string;
   resLabel: string;
   title: string;
+  hintConcept: string;
   quote: string;
   sub: string;
 }
@@ -95,10 +110,22 @@ export interface LabPairing {
   key: string;
   a: IngredientKey;
   b: IngredientKey;
+  axisLabel: string;
   resLabel: string;
   title: string;
   quote: string;
   sub: string;
+}
+
+export interface GlossaryItem {
+  term: string;
+  def: string;
+}
+
+export interface HowGiuseppeStep {
+  num: string;
+  title: string;
+  desc: string;
 }
 
 export type StampTone = 'green' | 'red' | 'neutral';
@@ -112,12 +139,32 @@ export interface MarginaliaPayload {
   durationMs?: number;
 }
 
+export interface HudAxisStatus {
+  key: string;
+  axisLabel: string;
+  resLabel: string;
+  title: string;
+  bonded: boolean;
+  linked: boolean;
+}
+
 export interface HudSnapshot {
   bondCount: number;
   linkCount: number;
   totalPairs: number;
   convergence: number;
   isLab: boolean;
+  axes: HudAxisStatus[];
+  isDragging: boolean;
+}
+
+export interface KeyboardNodeInfo {
+  id: IngredientKey;
+  name: string;
+  sub: string;
+  fig: string;
+  bonded: boolean;
+  linked: boolean;
 }
 
 export interface EyeMetrics {
@@ -147,5 +194,6 @@ export interface RigHandle {
 export interface StageHandle {
   resetLevel: (animate?: boolean) => void;
   triggerHint: () => void;
+  selectKeyboardNode: (id: IngredientKey) => void;
+  integrateBondedToEye: () => void;
 }
-

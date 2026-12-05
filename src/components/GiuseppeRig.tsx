@@ -29,10 +29,10 @@ const EMOTIONS: Record<EmotionName, EmotionParams> = {
   idle: { cheek: 0.04, pupil: 1.0, ringSpd: 1.0, irisY: 1.0, shutter: 0.1, wob: 0, happy: 0.0 },
   curious: { cheek: 0.0, pupil: 1.18, ringSpd: 1.6, irisY: 1.04, shutter: 0.08, wob: 0, happy: 0.0 },
   suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.3, wob: 0, happy: 0.0 },
-  analyzing: { cheek: 0.08, pupil: 0.84, ringSpd: 5.4, irisY: 0.95, shutter: 0.56, wob: 0, happy: 0.0 },
+  analyzing: { cheek: 0.22, pupil: 1.22, ringSpd: 4.8, irisY: 1.04, shutter: 0.04, wob: 0, happy: 0.12 },
   bonded: { cheek: 0.92, pupil: 1.24, ringSpd: 2.5, irisY: 0.92, shutter: 0.02, wob: 0, happy: 0.65 },
   synthesis: { cheek: 1.24, pupil: 1.38, ringSpd: 3.8, irisY: 0.94, shutter: 0.0, wob: 0, happy: 1.0 },
-  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.64, wob: 1, happy: 0.0 },
+  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.62, wob: 1, happy: 0.0 },
 };
 
 interface RigState {
@@ -248,6 +248,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           pupilDotRef.current?.setAttribute('fill', rgbCss(s.irisRgb1));
           glintAccentRef.current?.setAttribute('fill', rgbCss(s.glintRgb));
 
+          const reducedMotion = Boolean(
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          );
+
           const e = EMOTIONS[activeEmotion] || EMOTIONS.idle;
           const dx = targetX - s.eyeX;
           const dy = targetY - s.eyeY;
@@ -315,8 +319,12 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
 
           s.ringAng += dt * (0.14 * e.ringSpd + s.switchPulse * 3.2);
           const deg = ((s.ringAng * 180) / Math.PI) % 360;
-          const breath = 1 + Math.sin(tNow * 1.9) * 0.014 + happyAmt * 0.035;
-          const wobAng = e.wob ? Math.sin(tNow * 34) * 7.5 : 0;
+          const breath =
+            1 +
+            (reducedMotion ? 0 : Math.sin(tNow * 1.9) * 0.014) +
+            happyAmt * 0.035;
+          const wobAng =
+            !reducedMotion && e.wob ? Math.sin(tNow * 22) * 4.2 : 0;
 
           // Radial iris scanner in analyzing mode
           const isScan = activeEmotion === 'analyzing';
@@ -332,11 +340,13 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           }
 
           const happyBounceY =
-            happyAmt > 0.02
+            !reducedMotion && happyAmt > 0.02
               ? -Math.abs(Math.sin(tNow * 9.5)) * 5.2 * happyAmt
               : 0;
           const happyTilt =
-            happyAmt > 0.02 ? Math.sin(tNow * 7.5) * 4.2 * happyAmt : 0;
+            !reducedMotion && happyAmt > 0.02
+              ? Math.sin(tNow * 7.5) * 4.2 * happyAmt
+              : 0;
 
           // Squash & Stretch physical bounce
           const sx = spring(s.sx, 1, 0.22, 0.66);
@@ -346,11 +356,11 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           if (s.nodT > 0) s.nodT = Math.max(0, s.nodT - dt);
           if (s.shakeT > 0) s.shakeT = Math.max(0, s.shakeT - dt);
           const nodY =
-            s.nodT > 0
+            !reducedMotion && s.nodT > 0
               ? Math.sin((s.nodT / 0.52) * Math.PI * 4) * 6.5 * (s.nodT / 0.52)
               : 0;
           const shakeX =
-            s.shakeT > 0
+            !reducedMotion && s.shakeT > 0
               ? Math.sin((s.shakeT / 0.55) * Math.PI * 5) *
                 9.0 *
                 (s.shakeT / 0.55)

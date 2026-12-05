@@ -1,45 +1,37 @@
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CUTOUT_META, PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
+import { CUTOUT_META, DIDACTIC_NOTE, PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
 import type { ProductKey } from '../types/giuseppe';
 import { CodexIcon } from './CodexIcons';
 
 export interface RecetarioModalProps {
   open: boolean;
   archived: ReadonlySet<ProductKey>;
+  labMastered?: boolean;
   onClose: () => void;
   onSelectProduct: (k: ProductKey) => void;
-}
-
-function PadlockGlyph() {
-  return (
-    <svg className="codex-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect
-        x="6"
-        y="10.5"
-        width="12"
-        height="9.5"
-        rx="1.5"
-        fill="var(--ico-tint)"
-        stroke="var(--ico-ink)"
-        strokeWidth="1.45"
-      />
-      <path
-        d="M8.5 10.5V7.5C8.5 5.5 10.1 4 12 4C13.9 4 15.5 5.5 15.5 7.5V10.5"
-        stroke="var(--ico-ink)"
-        strokeWidth="1.45"
-      />
-      <circle cx="12" cy="14.5" r="1.2" fill="var(--ico-ink)" />
-      <path d="M12 15.7V17.5" stroke="var(--ico-ink)" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  );
+  onOpenHowGiuseppe?: () => void;
 }
 
 export function RecetarioModal({
   open,
   archived,
+  labMastered = false,
   onClose,
   onSelectProduct,
+  onOpenHowGiuseppe,
 }: RecetarioModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -51,9 +43,17 @@ export function RecetarioModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.28 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
         >
           <motion.div
             className="plate-modal wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recTitle"
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -73,13 +73,30 @@ export function RecetarioModal({
             <div className="rec-head">
               <div>
                 <div className="modal-kicker">Herbario NotCo · Colección</div>
-                <h2>
+                <h2 id="recTitle">
                   Recetario de <em>Giuseppe</em>
                 </h2>
+                {labMastered && (
+                  <div className="rec-lab-badge">
+                    <CodexIcon name="ico-alembic" />
+                    <span>Lab Libre completado · 4/4 sinergias cruzadas</span>
+                  </div>
+                )}
               </div>
-              <button type="button" className="cta secondary" id="btnCloseRecetario" onClick={onClose}>
-                Cerrar
-              </button>
+              <div className="rec-head-actions">
+                <button
+                  type="button"
+                  className="cta secondary"
+                  id="btnHowFromRec"
+                  onClick={() => onOpenHowGiuseppe?.()}
+                >
+                  <CodexIcon name="ico-quill" />
+                  <span>¿Cómo piensa Giuseppe?</span>
+                </button>
+                <button type="button" className="cta secondary" id="btnCloseRecetario" onClick={onClose}>
+                  Cerrar
+                </button>
+              </div>
             </div>
 
             <div className="deck-grid" id="recGrid">
@@ -101,10 +118,11 @@ export function RecetarioModal({
                       {done ? (
                         <span className="riso-dots">
                           <i style={{ background: product.accent }} />
+                          <span>Sintetizada</span>
                           <CodexIcon name="ico-seal" />
                         </span>
                       ) : (
-                        <PadlockGlyph />
+                        <span className="herb-status-pending">Por sintetizar</span>
                       )}
                     </div>
 
@@ -122,6 +140,20 @@ export function RecetarioModal({
                         <span>{product.sku}</span>
                       </div>
                       <div className="herb-latin">{product.latin}</div>
+
+                      {done && (
+                        <div className="herb-learned">
+                          <div className="herb-learned-formula">{product.formula}</div>
+                          <ul className="herb-learned-pairs">
+                            {Object.entries(product.pairs).map(([pairKey, pair]) => (
+                              <li key={pairKey}>
+                                <strong>{pair.axisLabel}:</strong> {pair.title}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="herb-learned-hook">{product.hook}</p>
+                        </div>
+                      )}
                     </div>
 
                     <div className="herb-ledger">
@@ -144,12 +176,14 @@ export function RecetarioModal({
                         onSelectProduct(product.key);
                       }}
                     >
-                      {done ? 'Volver a Explorar' : 'Explorar Lámina'}
+                      {done ? 'Volver a explorar' : 'Explorar lámina'}
                     </button>
                   </motion.article>
                 );
               })}
             </div>
+
+            <p className="didactic-note">{DIDACTIC_NOTE}</p>
           </motion.div>
         </motion.section>
       )}

@@ -37,6 +37,9 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
         >
           <motion.div
             className="plate-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="onbTitle"
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -83,7 +86,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                   exit={{ opacity: 0, x: 14 }}
                   transition={STEP_TRANSITION}
                 >
-                  <h2>
+                  <h2 id="onbTitle">
                     El Ojo de <em>Giuseppe</em>
                   </h2>
 
@@ -151,7 +154,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                   exit={{ opacity: 0, x: -14 }}
                   transition={STEP_TRANSITION}
                 >
-                  <h2>
+                  <h2 id="onbTitle">
                     Cómo sintetizar una <em>fórmula</em>
                   </h2>
                   <p>
@@ -275,6 +278,10 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                         Completa NotMilk, NotMayo, NotBurger y NotChicken o prueba Lab Libre.
                       </div>
                     </div>
+                  </div>
+
+                  <div className="onb-tip-strip">
+                    5 ingredientes en mesa (1 es distractor) · Toca cualquiera para ver su función · Usa Pista en 2 niveles si la necesitas.
                   </div>
 
                   <div className="modal-actions">

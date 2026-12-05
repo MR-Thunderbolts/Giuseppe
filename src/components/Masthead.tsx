@@ -11,6 +11,7 @@ export interface MastheadProps {
   hidden: boolean;
   onSelectProd: (k: ProductKey) => void;
   onOpenRecetario: () => void;
+  onOpenHowGiuseppe: () => void;
   onToggleLab: () => void;
   onHint: () => void;
   onReset: () => void;
@@ -25,6 +26,7 @@ export function Masthead({
   hidden,
   onSelectProd,
   onOpenRecetario,
+  onOpenHowGiuseppe,
   onToggleLab,
   onHint,
   onReset,
@@ -69,9 +71,29 @@ export function Masthead({
       </div>
 
       <div className="mh-cell mh-actions">
-        <button type="button" className="mh-btn" id="btnRecetario" onClick={onOpenRecetario}>
+        <button
+          type="button"
+          className="mh-btn"
+          id="btnHowGiuseppe"
+          onClick={onOpenHowGiuseppe}
+          title="Cómo piensa Giuseppe y glosario"
+          aria-label="Cómo piensa Giuseppe y glosario"
+        >
+          <CodexIcon name="ico-quill" />
+          <span className="hide-xs">Cómo funciona</span>
+        </button>
+
+        <button
+          type="button"
+          className="mh-btn"
+          id="btnRecetario"
+          onClick={onOpenRecetario}
+          aria-label={`Recetario (${archived.size} de 4)`}
+        >
           <CodexIcon name="ico-codex" />
-          <span id="recCountTxt">Recetario [{archived.size}/4]</span>
+          <span id="recCountTxt">
+            <span className="hide-xs">Recetario </span>[{archived.size}/4]
+          </span>
         </button>
 
         <button

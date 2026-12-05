@@ -7,6 +7,7 @@ export interface MarginaliaCardProps {
   visible: boolean;
   eyeMetrics: EyeMetrics;
   mastheadBottom: number;
+  isDragging?: boolean;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }
@@ -16,6 +17,7 @@ export function MarginaliaCard({
   visible,
   eyeMetrics,
   mastheadBottom,
+  isDragging = false,
   onMouseEnter,
   onMouseLeave,
 }: MarginaliaCardProps) {
@@ -56,12 +58,14 @@ export function MarginaliaCard({
       ? `Bitácora de Giuseppe · ${payload.tag}`
       : 'Bitácora de Giuseppe';
 
+  const isQuoted = Boolean(payload?.quote && payload.quote.trim().endsWith('»'));
+
   return (
     <AnimatePresence>
       {visible && payload && (
         <motion.aside
           key="marginalia-card"
-          className="marginalia-wrap"
+          className={`marginalia-wrap${isDragging ? ' is-dragging' : ''}`}
           id="margWrap"
           aria-live="polite"
           style={{ top: `${topPx}px` }}
@@ -85,6 +89,7 @@ export function MarginaliaCard({
             </div>
             <div className="marginalia-quote" id="margQuote">
               {payload.quote}
+              {isQuoted && <span className="marg-attribution"> — Giuseppe</span>}
             </div>
             <p className="marginalia-sub" id="margSub">
               {payload.sub}

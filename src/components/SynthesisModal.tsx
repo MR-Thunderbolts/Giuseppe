@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import gsap from 'gsap';
-import { PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
+import { DIDACTIC_NOTE, LAB_PAIRINGS, PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
 import type { ProductKey } from '../types/giuseppe';
 import { CodexIcon } from './CodexIcons';
 
@@ -9,25 +9,39 @@ export interface SynthesisModalProps {
   open: boolean;
   prodKey: ProductKey;
   archived: ReadonlySet<ProductKey>;
+  labCelebration?: boolean;
   onNext: () => void;
   onOpenRecetario: () => void;
   onReplay: () => void;
+  onClose?: () => void;
 }
 
 export function SynthesisModal({
   open,
   prodKey,
   archived,
+  labCelebration = false,
   onNext,
   onOpenRecetario,
   onReplay,
+  onClose,
 }: SynthesisModalProps) {
   const slashRef = useRef<SVGLineElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || labCelebration) return;
     const line = slashRef.current;
     if (!line) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      line.style.strokeDasharray = '';
+      line.style.strokeDashoffset = '0';
+      return;
+    }
 
     const length = Math.hypot(112 - 8, 6 - 28);
     line.style.strokeDasharray = `${length}`;
@@ -43,11 +57,25 @@ export function SynthesisModal({
     return () => {
       tween.kill();
     };
-  }, [open, prodKey]);
+  }, [open, prodKey, labCelebration]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        (onClose ?? onReplay)();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose, onReplay]);
 
   const product = PRODUCTS[prodKey];
   const nextKey = PRODUCT_ORDER.find((k) => k !== prodKey && !archived.has(k));
-  const nextLabel = nextKey ? `Siguiente: ${PRODUCTS[nextKey].sku}` : 'Abrir Recetario Completo';
+  const nextLabel = nextKey
+    ? `Siguiente lámina: ${PRODUCTS[nextKey].sku}`
+    : 'Abrir Recetario completo';
+  const handleDismiss = onClose ?? onReplay;
 
   return (
     <AnimatePresence>
@@ -60,9 +88,17 @@ export function SynthesisModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              handleDismiss();
+            }
+          }}
         >
           <motion.div
-            className="plate-modal"
+            className={`plate-modal${labCelebration ? ' wide' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="synWord"
             initial={{ opacity: 0, y: 18, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
@@ -79,60 +115,145 @@ export function SynthesisModal({
               <span className="filigree-rule" />
             </div>
 
-            <div className="stickers">
-              <span className="sticker gold">Síntesis · 99.8%*</span>
-            </div>
-
-            <div className="lockup">
-              <span className="not-block">NOT</span>
-              <span className="prod-word" id="synWord">
-                {product.word}
-              </span>
-            </div>
-
-            <div className="slash-row">
-              <span className="crossed-animal">
-                <span id="synAnimal">{product.animal}</span>
-                <svg className="slash-svg" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true">
-                  <line ref={slashRef} className="slash-line" x1="8" y1="28" x2="112" y2="6" />
-                </svg>
-              </span>
-              <span className="slash-arrow" id="synFormula">
-                {product.formula}
-              </span>
-            </div>
-
-            <p className="lead" id="synLead">
-              {product.sku}: {product.target}.
-            </p>
-            <p id="synBody">{product.hook}</p>
-
-            <div className="impact-strip">
-              {product.stats.map((stat, idx) => (
-                <div key={`${stat.ico}-${idx}`} className="impact-cell">
-                  <CodexIcon name={stat.ico} className="lg" />
-                  <div>
-                    <div className="impact-val num-tab">{stat.val}</div>
-                    <span className="impact-lbl">{stat.lbl}</span>
-                  </div>
+            {labCelebration ? (
+              <>
+                <div className="stickers">
+                  <span className="sticker gold">Laboratorio Libre · 4 / 4 Sinergias Maestras</span>
                 </div>
-              ))}
-            </div>
 
-            <div className="modal-actions">
-              <button type="button" className="cta" id="btnNextLamina" onClick={onNext}>
-                <CodexIcon name="ico-oculus" />
-                <span id="nextLaminaTxt">{nextLabel}</span>
-              </button>
-              <button type="button" className="cta secondary" id="btnOpenRecFromSyn" onClick={onOpenRecetario}>
-                <CodexIcon name="ico-codex" />
-                <span id="synRecBtnTxt">Ver Recetario [{archived.size}/4]</span>
-              </button>
-              <button type="button" className="cta secondary" id="btnReplayLamina" onClick={onReplay}>
-                <CodexIcon name="ico-astrolabe" />
-                <span>Repetir</span>
-              </button>
-            </div>
+                <div className="lockup">
+                  <span className="not-block">LAB</span>
+                  <span className="prod-word" id="synWord">
+                    LIBRE
+                  </span>
+                </div>
+
+                <p className="lead" id="synLead">
+                  Laboratorio Libre: 4 / 4 Sinergias Maestras descubiertas.
+                </p>
+                <p id="synBody">
+                  Conectaste los cuatro ejes moleculares cruzando ingredientes de distintas recetas
+                  botánicas de NotCo.
+                </p>
+
+                <div className="syn-learnings is-lab">
+                  {LAB_PAIRINGS.map((p) => (
+                    <div key={p.key} className="syn-learn-card">
+                      <span className="syn-learn-axis">{p.axisLabel}</span>
+                      <div className="syn-learn-title">{p.title}</div>
+                      <p className="syn-learn-sub">{p.sub}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="didactic-note">{DIDACTIC_NOTE}</p>
+
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="cta"
+                    id="btnReturnCanvas"
+                    onClick={handleDismiss}
+                  >
+                    <CodexIcon name="ico-oculus" />
+                    <span>Volver al lienzo</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cta secondary"
+                    id="btnOpenRecFromSyn"
+                    onClick={onOpenRecetario}
+                  >
+                    <CodexIcon name="ico-codex" />
+                    <span id="synRecBtnTxt">Ver Recetario [{archived.size}/4]</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="stickers">
+                  <span className="sticker gold">Síntesis ilustrativa · 99.8%*</span>
+                </div>
+
+                <div className="lockup">
+                  <span className="not-block">NOT</span>
+                  <span className="prod-word" id="synWord">
+                    {product.word}
+                  </span>
+                </div>
+
+                <div className="slash-row">
+                  <span className="crossed-animal">
+                    <span id="synAnimal">{product.animal}</span>
+                    <svg
+                      className="slash-svg"
+                      viewBox="0 0 120 34"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <line ref={slashRef} className="slash-line" x1="8" y1="28" x2="112" y2="6" />
+                    </svg>
+                  </span>
+                  <span className="slash-arrow" id="synFormula">
+                    {product.formula}
+                  </span>
+                </div>
+
+                <p className="lead" id="synLead">
+                  {product.sku}: {product.target}.
+                </p>
+                <p id="synBody">{product.hook}</p>
+
+                <div className="syn-learnings">
+                  {Object.entries(product.pairs).map(([pairKey, p]) => (
+                    <div key={pairKey} className="syn-learn-card">
+                      <span className="syn-learn-axis">{p.axisLabel}</span>
+                      <div className="syn-learn-title">{p.title}</div>
+                      <p className="syn-learn-sub">{p.sub}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="impact-strip">
+                  {product.stats.map((stat, idx) => (
+                    <div key={`${stat.ico}-${idx}`} className="impact-cell">
+                      <CodexIcon name={stat.ico} className="lg" />
+                      <div>
+                        <div className="impact-val num-tab">{stat.val}</div>
+                        <span className="impact-lbl">{stat.lbl}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="didactic-note">{DIDACTIC_NOTE}</p>
+
+                <div className="modal-actions">
+                  <button type="button" className="cta" id="btnNextLamina" onClick={onNext}>
+                    <CodexIcon name="ico-oculus" />
+                    <span id="nextLaminaTxt">{nextLabel}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cta secondary"
+                    id="btnOpenRecFromSyn"
+                    onClick={onOpenRecetario}
+                  >
+                    <CodexIcon name="ico-codex" />
+                    <span id="synRecBtnTxt">Ver Recetario [{archived.size}/4]</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cta secondary"
+                    id="btnReplayLamina"
+                    onClick={onReplay}
+                  >
+                    <CodexIcon name="ico-astrolabe" />
+                    <span>Repetir</span>
+                  </button>
+                </div>
+              </>
+            )}
           </motion.div>
         </motion.section>
       )}

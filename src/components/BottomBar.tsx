@@ -53,9 +53,6 @@ export function BottomBar({
 
   const product = PRODUCTS[currentProd];
   const totalPairs = labMode ? LAB_PAIRINGS.length : snapshot.totalPairs;
-  const pairLabel = labMode
-    ? `${snapshot.bondCount} / ${totalPairs} Sinergias`
-    : `${snapshot.linkCount} / ${totalPairs} Parejas`;
 
   const sec = Math.max(0, Math.floor(demoTime));
   const mm = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -70,9 +67,35 @@ export function BottomBar({
             <CodexIcon name={labMode ? 'ico-alembic' : product.icon} />
             <span id="botSkuName">{labMode ? 'Lab Libre' : product.sku}</span>
           </div>
-          <span className="bot-pairs" id="pairStatus">
-            {pairLabel}
-          </span>
+
+          {labMode ? (
+            <span className="bot-pairs" id="pairStatus">
+              {snapshot.bondCount} selladas · {snapshot.linkCount} / {totalPairs} en núcleo
+            </span>
+          ) : (
+            <div className="axis-chips" id="pairStatus" aria-live="polite">
+              {snapshot.axes.map((ax) => {
+                const stateClass = ax.linked ? ' is-linked' : ax.bonded ? ' is-bonded' : '';
+                return (
+                  <span key={ax.key} className={`axis-chip${stateClass}`}>
+                    {ax.linked ? (
+                      <>
+                        <CodexIcon name="ico-seal" />
+                        <span>
+                          {ax.axisLabel}: {ax.title}
+                        </span>
+                      </>
+                    ) : ax.bonded ? (
+                      <span>{ax.axisLabel}: lleva al ojo</span>
+                    ) : (
+                      <span>{ax.axisLabel}: ? × ?</span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
           <button
             type="button"
             className={`demo-pill${demoMode ? ' on' : ''}${demoTime >= 60 ? ' done' : ''}`}
@@ -89,7 +112,7 @@ export function BottomBar({
 
         <div className="conv-box">
           <div className="conv-meta">
-            <div className="conv-lbl">Convergencia</div>
+            <div className="conv-lbl">Convergencia est.*</div>
             <div className="conv-meter">
               <div id="convFill" ref={fillRef} />
             </div>

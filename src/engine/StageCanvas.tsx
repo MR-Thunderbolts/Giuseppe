@@ -1,16 +1,20 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import {
   CUTOUT_META,
+  explainMismatch,
   LAB_ANGLES,
   LAB_INGREDIENT_KEYS,
   LAB_PAIRINGS,
   PRODUCTS,
+  ROMAN_NUMS,
 } from '../data/catalog';
 import type {
   EmotionName,
   EyeMetrics,
+  HudAxisStatus,
   HudSnapshot,
   IngredientKey,
+  KeyboardNodeInfo,
   MarginaliaPayload,
   ProductKey,
   RigHandle,
@@ -47,7 +51,13 @@ export interface StageCanvasProps {
   onHideMarginalia: () => void;
   onHudSnapshot: (snap: HudSnapshot) => void;
   onSynthesisReady: (prodKey: ProductKey) => void;
+  onLabComplete?: () => void;
   onEyeMetrics: (metrics: EyeMetrics) => void;
+  onEyeClick?: () => void;
+  onKeyboardNodes?: (
+    nodes: KeyboardNodeInfo[],
+    selectedId: IngredientKey | null
+  ) => void;
 }
 
 interface SimNode extends BotanicalNodeView {
@@ -72,8 +82,10 @@ interface ActivePair {
   key: string;
   a: IngredientKey;
   b: IngredientKey;
+  axisLabel: string;
   resLabel: string;
   title: string;
+  hintConcept?: string;
   quote: string;
   sub: string;
 }
@@ -104,6 +116,7 @@ interface SimState {
   anomShake: number;
   stageShake: number;
   hintTimer: number;
+  hintLevel: number;
   waveOutDone: boolean;
   rigFaded: boolean;
   climaxMargHidden: boolean;
@@ -120,6 +133,8 @@ interface EngineControls {
   initLevelState: (animateEntrance: boolean) => void;
   onGameStart: () => void;
   triggerHint: () => void;
+  selectKeyboardNode: (id: IngredientKey) => void;
+  integrateBondedToEye: () => void;
 }
 
 export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
@@ -145,6 +160,12 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         triggerHint() {
           controlsRef.current?.triggerHint();
         },
+        selectKeyboardNode(id: IngredientKey) {
+          controlsRef.current?.selectKeyboardNode(id);
+        },
+        integrateBondedToEye() {
+          controlsRef.current?.integrateBondedToEye();
+        },
       }),
       []
     );
@@ -159,6 +180,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
       let rafId = 0;
       let resizeT = 0;
       let orientT = 0;
+      let labCompleteT = 0;
 
       let W = 0;
       let H = 0;
@@ -184,6 +206,17 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
       let lastHud: HudSnapshot | null = null;
       let lastEyeMetrics: EyeMetrics | null = null;
       let prevMood: EmotionName = 'idle';
+      let kbSelectedId: IngredientKey | null = null;
+      let tapCandidate: {
+        pointerId: number;
+        x: number;
+        y: number;
+        t: number;
+        nodeId: IngredientKey;
+      } | null = null;
+
+      const prefersReducedMotion = (): boolean =>
+        Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
       const S: SimState = {
         time: 0,
@@ -201,6 +234,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         anomShake: 0,
         stageShake: 0,
         hintTimer: 0,
+        hintLevel: 0,
         waveOutDone: false,
         rigFaded: false,
         climaxMargHidden: false,
@@ -234,6 +268,19 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         return LAB_PAIRINGS.some(
           (p) => (p.a === n.id || p.b === n.id) && Boolean(S.bonds[p.key])
         );
+      };
+
+      const emitKeyboardNodes = () => {
+        const isLab = propsRef.current.labMode;
+        const list: KeyboardNodeInfo[] = nodes.map((n) => ({
+          id: n.id,
+          name: n.name,
+          sub: n.sub,
+          fig: n.fig,
+          bonded: isNodeBonded(n, isLab),
+          linked: isNodeLinked(n, isLab),
+        }));
+        propsRef.current.onKeyboardNodes?.(list, kbSelectedId);
       };
 
       const layoutPositions = () => {
@@ -279,7 +326,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         eye.r = clamp(U * 0.12, 40, 74);
         nodeR = clamp(U * 0.082, 28, 45);
         hitR = Math.max(nodeR + 18, 44);
-        magnetR = U * 0.48;
+        magnetR = U * 0.31;
 
         const rigSz = clamp(eye.r * 2.55, 114, 198);
         propsRef.current.rigRef.current?.layout(eye.x, eye.y, rigSz);
@@ -375,6 +422,30 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         const roundedConv = Math.round(S.simShown * 10) / 10;
         const totalPairs = isLab ? LAB_PAIRINGS.length : keys.length;
         const shownLinks = isLab ? S.labDiscovered.size : linkCount;
+        const isDragging = nodes.some((n) => n.drag !== null);
+        const axes: HudAxisStatus[] = isLab
+          ? []
+          : keys.map((k) => {
+              const p = activePairs[k];
+              return {
+                key: k,
+                axisLabel: p.axisLabel,
+                resLabel: p.resLabel,
+                title: p.title,
+                bonded: Boolean(S.bonds[k]),
+                linked: Boolean(S.eyeLinks[k]),
+              };
+            });
+
+        const axesChanged =
+          !lastHud ||
+          lastHud.axes.length !== axes.length ||
+          axes.some(
+            (ax, idx) =>
+              ax.key !== lastHud!.axes[idx].key ||
+              ax.bonded !== lastHud!.axes[idx].bonded ||
+              ax.linked !== lastHud!.axes[idx].linked
+          );
 
         if (
           forceEmit ||
@@ -383,7 +454,9 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           lastHud.bondCount !== bondCount ||
           lastHud.linkCount !== shownLinks ||
           lastHud.totalPairs !== totalPairs ||
-          lastHud.isLab !== isLab
+          lastHud.isLab !== isLab ||
+          lastHud.isDragging !== isDragging ||
+          axesChanged
         ) {
           lastHud = {
             bondCount,
@@ -391,6 +464,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             totalPairs,
             convergence: roundedConv,
             isLab,
+            axes,
+            isDragging,
           };
           propsRef.current.onHudSnapshot(lastHud);
         }
@@ -406,7 +481,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
 
       const initLevelState = (animateEntrance = true) => {
         const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+        window.clearTimeout(labCompleteT);
         pointers.clear();
+        tapCandidate = null;
+        kbSelectedId = null;
         propsRef.current.onHideMarginalia();
         S.bonds = {};
         S.eyeLinks = {};
@@ -425,6 +503,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         S.anomShake = 0;
         S.stageShake = 0;
         S.hintTimer = 0;
+        S.hintLevel = 0;
         S.labDiscovered = new Set();
         S.forcedMood = null;
         S.moodTimer = 0;
@@ -440,7 +519,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             const ang = LAB_ANGLES[idx];
             return {
               id,
-              fig: `Fig. ${idx + 1}`,
+              fig: `Fig. ${ROMAN_NUMS[idx] ?? idx + 1}`,
               name: m.name,
               sub: m.sub,
               col: INGREDIENT_COLORS[id],
@@ -524,6 +603,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         S.idleLook.y = eye.y;
         if (animateEntrance) triggerStaggeredEntrance();
         updateHud(0.016, true);
+        emitKeyboardNodes();
       };
 
       const bond = (key: string) => {
@@ -534,7 +614,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         S.bondAt[key] = S.time;
         S.bondPop[key] = 0;
         S.hintTimer = 0;
+        S.hintLevel = 0;
         S.lastDragActivityT = S.time;
+        kbSelectedId = null;
+        tapCandidate = null;
         organicAudio.bondArpeggio();
 
         const a = findNode(p.a);
@@ -559,6 +642,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           sub: `${p.sub} Lleva ahora la pareja hacia Giuseppe.`,
           durationMs: 5500,
         });
+        emitKeyboardNodes();
       };
 
       const startClimax = () => {
@@ -603,7 +687,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         S.bonds[key] = true;
         S.eyeLinks[key] = true;
         S.hintTimer = 0;
+        S.hintLevel = 0;
         S.lastDragActivityT = S.time;
+        kbSelectedId = null;
+        tapCandidate = null;
         for (const n of nodes) {
           const belongs = isLab ? n.id === p.a || n.id === p.b : n.pair === key;
           if (belongs && n.drag !== null) {
@@ -629,14 +716,44 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
 
         if (isLab) {
           S.labDiscovered.add(key);
-          propsRef.current.onMarginalia({
-            tag: `Sinergia ${S.labDiscovered.size} · Lab Libre`,
-            stampText: 'Integrada',
-            stampTone: 'green',
-            quote: p.quote,
-            sub: `Descubiertas ${S.labDiscovered.size} de ${LAB_PAIRINGS.length} sinergias maestras.`,
-            durationMs: 5500,
-          });
+          if (S.labDiscovered.size === LAB_PAIRINGS.length) {
+            organicAudio.climaxChord();
+            S.mandalas.push({
+              x: eye.x,
+              y: eye.y,
+              R: eye.r * 1.45,
+              life: 0,
+              dur: 3.6,
+              accent: '#00BFA6',
+            });
+            S.forcedMood = 'synthesis';
+            S.moodTimer = 3.6;
+            propsRef.current.onMarginalia({
+              tag: `Lab Libre · ${LAB_PAIRINGS.length}/${LAB_PAIRINGS.length} Sinergias`,
+              stampText: 'Completado',
+              stampTone: 'green',
+              quote:
+                '«Todas las sinergias maestras de NotCo han sido descubiertas.»',
+              sub: 'Has completado el laboratorio libre con lógica botánica.',
+              durationMs: 5500,
+            });
+            window.clearTimeout(labCompleteT);
+            labCompleteT = window.setTimeout(() => {
+              if (!disposed) {
+                propsRef.current.onLabComplete?.();
+              }
+            }, 1000);
+          } else {
+            propsRef.current.onMarginalia({
+              tag: `Sinergia ${S.labDiscovered.size} · Lab Libre`,
+              stampText: 'Integrada',
+              stampTone: 'green',
+              quote: p.quote,
+              sub: `Descubiertas ${S.labDiscovered.size} de ${LAB_PAIRINGS.length} sinergias maestras.`,
+              durationMs: 5500,
+            });
+          }
+          emitKeyboardNodes();
           return;
         }
 
@@ -644,16 +761,20 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         if (keys.every((k) => S.eyeLinks[k])) {
           startClimax();
         } else {
+          const linkedCount = Object.keys(S.eyeLinks).length;
           propsRef.current.onMarginalia({
             tag: `Integrada al Núcleo · ${p.title}`,
-            stampText: 'Integrado',
+            stampText: 'Integrada',
             stampTone: 'green',
             quote:
-              '«Primera pareja integrada en Giuseppe. Busca ahora el segundo eje.»',
+              linkedCount === 1
+                ? '«Primera pareja integrada en Giuseppe. Busca ahora el segundo eje.»'
+                : '«Segunda pareja integrada en Giuseppe.»',
             sub: 'Cada pareja aporta una propiedad esencial a la fórmula.',
             durationMs: 5500,
           });
         }
+        emitKeyboardNodes();
       };
 
       const triggerAnomaly = (a: SimNode, b: SimNode) => {
@@ -669,6 +790,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           pointers.delete(b.drag);
           b.drag = null;
         }
+        kbSelectedId = null;
+        tapCandidate = null;
         S.anomalyCooldown = 0.65;
         S.anomShake = 1;
         S.stageShake = 1;
@@ -690,26 +813,44 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         propsRef.current.rigRef.current?.triggerAnomaly();
         organicAudio.mismatchWoodblock();
 
-        const quote =
-          !isLab && (a.role === 'distractor' || b.role === 'distractor')
-            ? PRODUCTS[prodKey].distractorQuote
-            : `«${a.name} y ${b.name} no convergen en este eje molecular.»`;
+        const { quote, sub } = explainMismatch(
+          a.id,
+          b.id,
+          !isLab && (a.role === 'distractor' || b.role === 'distractor'),
+          prodKey
+        );
         propsRef.current.onMarginalia({
           tag: 'Anomalía',
           stampText: 'No Compatible',
           stampTone: 'red',
           quote,
-          sub: 'Prueba otra pareja entre los ingredientes del estudio.',
+          sub,
           durationMs: 5500,
         });
+        emitKeyboardNodes();
       };
 
       const triggerHint = () => {
         organicAudio.init();
-        S.hintTimer = 4.0;
         if (propsRef.current.labMode) {
+          const unlinkedBonded = LAB_PAIRINGS.find(
+            (p) => S.bonds[p.key] && !S.eyeLinks[p.key]
+          );
+          if (unlinkedBonded) {
+            S.hintTimer = 4.5;
+            propsRef.current.onMarginalia({
+              tag: 'Pista · Lab Libre',
+              stampText: 'Guía',
+              stampTone: 'neutral',
+              quote: `«Arrastra la pareja ${unlinkedBonded.title} hacia el ojo de Giuseppe.»`,
+              sub: 'Intégrala en el centro para registrar esta sinergia.',
+              durationMs: 4200,
+            });
+            return;
+          }
           const next = LAB_PAIRINGS.find((p) => !S.bonds[p.key]);
           if (next) {
+            S.hintTimer = 4.0;
             propsRef.current.onMarginalia({
               tag: 'Pista · Lab Libre',
               stampText: 'Guía',
@@ -735,17 +876,36 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         for (const k of keys) {
           const p = activePairs[k];
           if (!S.bonds[k]) {
-            propsRef.current.onMarginalia({
-              tag: `Pista · ${p.resLabel}`,
-              stampText: 'Guía',
-              stampTone: 'neutral',
-              quote: `«Acerca ${CUTOUT_META[p.a].name} con ${CUTOUT_META[p.b].name}.»`,
-              sub: 'Sigue la línea punteada dorada sobre el papel.',
-              durationMs: 4200,
-            });
+            if (S.hintLevel === 0) {
+              S.hintLevel = 1;
+              propsRef.current.onMarginalia({
+                tag: `Pista conceptual · ${p.axisLabel}`,
+                stampText: 'Pista 1',
+                stampTone: 'neutral',
+                quote:
+                  p.hintConcept ??
+                  `«Busca los dos ingredientes que construyen ${p.axisLabel.toLowerCase()}.»`,
+                sub: 'Pulsa Pista otra vez si quieres que marquemos la pareja en el papel.',
+                durationMs: 5200,
+              });
+            } else {
+              S.hintTimer = 4.5;
+              propsRef.current.onMarginalia({
+                tag: `Pista visual · ${p.resLabel}`,
+                stampText: 'Pista 2',
+                stampTone: 'neutral',
+                quote: `«Acerca ${CUTOUT_META[p.a].name} con ${CUTOUT_META[p.b].name}.»`,
+                sub: 'Sigue la línea punteada dorada sobre el papel.',
+                durationMs: 4500,
+              });
+            }
             return;
           }
+        }
+        for (const k of keys) {
+          const p = activePairs[k];
           if (!S.eyeLinks[k]) {
+            S.hintTimer = 4.5;
             propsRef.current.onMarginalia({
               tag: 'Pista · Núcleo',
               stampText: 'Guía',
@@ -754,6 +914,86 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               sub: 'Intégrala en el centro para avanzar en la síntesis.',
               durationMs: 4200,
             });
+            return;
+          }
+        }
+      };
+
+      const selectKeyboardNode = (id: IngredientKey) => {
+        if (!propsRef.current.started || S.complete) return;
+        organicAudio.init();
+        const isLab = propsRef.current.labMode;
+        const node = findNode(id);
+        if (!node || isNodeLinked(node, isLab)) return;
+
+        if (isNodeBonded(node, isLab)) {
+          kbSelectedId = null;
+          const pairKey = isLab
+            ? LAB_PAIRINGS.find((p) => p.a === id || p.b === id)?.key
+            : node.pair;
+          if (pairKey) linkEye(pairKey);
+          return;
+        }
+
+        if (kbSelectedId === null) {
+          kbSelectedId = id;
+          organicAudio.pickup();
+          S.lastCursorMoveT = S.time;
+          S.lastDragActivityT = S.time;
+          hoverPtr.x = node.x;
+          hoverPtr.y = node.y;
+          hoverPtr.active = true;
+          const meta = CUTOUT_META[id];
+          propsRef.current.onMarginalia({
+            tag: `${node.fig} · ${meta.latin}`,
+            stampText: meta.sub,
+            stampTone: 'neutral',
+            quote: `«${meta.name}: ${meta.why}»`,
+            sub: 'Selecciona un segundo ingrediente para probar su sinergia.',
+            durationMs: 6000,
+          });
+          emitKeyboardNodes();
+          return;
+        }
+
+        if (kbSelectedId === id) {
+          kbSelectedId = null;
+          emitKeyboardNodes();
+          return;
+        }
+
+        const firstNode = findNode(kbSelectedId);
+        kbSelectedId = null;
+        if (!firstNode) {
+          emitKeyboardNodes();
+          return;
+        }
+
+        let matchedKey: string | null = null;
+        for (const k of Object.keys(activePairs)) {
+          const p = activePairs[k];
+          if (
+            (p.a === firstNode.id && p.b === node.id) ||
+            (p.b === firstNode.id && p.a === node.id)
+          ) {
+            matchedKey = k;
+            break;
+          }
+        }
+
+        if (matchedKey) {
+          bond(matchedKey);
+        } else {
+          triggerAnomaly(firstNode, node);
+        }
+      };
+
+      const integrateBondedToEye = () => {
+        if (!propsRef.current.started || S.complete) return;
+        organicAudio.init();
+        for (const k of Object.keys(activePairs)) {
+          if (S.bonds[k] && !S.eyeLinks[k]) {
+            linkEye(k);
             return;
           }
         }
@@ -783,6 +1023,9 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
       const physics = (dt: number) => {
         if (S.complete) return;
         const isLab = propsRef.current.labMode;
+        const reducedMotion = prefersReducedMotion();
+        const floatAmp = reducedMotion ? 0.8 : 5;
+        const floatAmpPartner = reducedMotion ? 0.8 : 5.5;
 
         S.anomalyCooldown = Math.max(0, S.anomalyCooldown - dt);
         S.anomShake = Math.max(0, S.anomShake - dt * 3.0);
@@ -828,8 +1071,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 fy += (dy / d) * (d - nodeR * 3.5) * 60;
               }
             } else {
-              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5;
-              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5;
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * floatAmp;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * floatAmp;
               fx += (tx - n.x) * 8;
               fy += (ty - n.y) * 8;
             }
@@ -853,21 +1096,21 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               const dx = m.x - n.x;
               const dy = m.y - n.y;
               const d = Math.hypot(dx, dy) || 1;
-              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5.5;
-              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5.5;
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * floatAmpPartner;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * floatAmpPartner;
               const homeK = d < magnetR ? 0 : m.drag !== null ? 2.5 : 9;
               fx += (tx - n.x) * homeK;
               fy += (ty - n.y) * homeK;
               if (d < magnetR) {
                 const p = 1 - d / magnetR;
                 n.prox = p;
-                const f = 1200 * p * p + 110;
+                const f = 720 * p * p + 65;
                 fx += (dx / d) * f;
                 fy += (dy / d) * f;
               }
             } else {
-              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5;
-              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5;
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * floatAmp;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * floatAmp;
               fx += (tx - n.x) * 9;
               fy += (ty - n.y) * 9;
             }
@@ -899,7 +1142,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           const ey = n.y - eye.y;
           const de = Math.hypot(ex, ey) || 1;
           const minEye = eye.r + nodeR * 1.12;
-          if (de < minEye && (isLab || !S.bonds[n.pair])) {
+          if (de < minEye && !isNodeBonded(n, isLab)) {
             const f = (minEye - de) * 78;
             fx += (ex / de) * f;
             fy += (ey / de) * f;
@@ -921,15 +1164,33 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         for (const n of nodes) {
           if (n.drag === null) continue;
           if (isLab) {
-            let bestP = 0;
-            for (const p of LAB_PAIRINGS) {
-              if (S.bonds[p.key] || (p.a !== n.id && p.b !== n.id)) continue;
-              const m = findNode(p.a === n.id ? p.b : p.a);
-              if (!m) continue;
-              const d = Math.hypot(m.x - n.x, m.y - n.y);
-              bestP = Math.max(bestP, 1 - d / magnetR);
+            const bondedUnlinked = LAB_PAIRINGS.find(
+              (p) =>
+                (p.a === n.id || p.b === n.id) &&
+                S.bonds[p.key] &&
+                !S.eyeLinks[p.key]
+            );
+            if (bondedUnlinked) {
+              const a = findNode(bondedUnlinked.a);
+              const b = findNode(bondedUnlinked.b);
+              if (a && b) {
+                const de = Math.hypot(
+                  (a.x + b.x) / 2 - eye.x,
+                  (a.y + b.y) / 2 - eye.y
+                );
+                n.prox = Math.max(0.32, 1 - de / magnetR);
+              }
+            } else {
+              let bestP = 0;
+              for (const p of LAB_PAIRINGS) {
+                if (S.bonds[p.key] || (p.a !== n.id && p.b !== n.id)) continue;
+                const m = findNode(p.a === n.id ? p.b : p.a);
+                if (!m) continue;
+                const d = Math.hypot(m.x - n.x, m.y - n.y);
+                bestP = Math.max(bestP, 1 - d / magnetR);
+              }
+              n.prox = clamp(bestP, 0, 1);
             }
-            n.prox = clamp(bestP, 0, 1);
           } else {
             const m = partnerOf(n);
             if (m && !S.bonds[n.pair]) {
@@ -953,9 +1214,9 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
 
         if (S.anomalyCooldown <= 0) {
           for (const n of nodes) {
-            if (n.drag === null) continue;
+            if (n.drag === null || isNodeBonded(n, isLab)) continue;
             for (const o of nodes) {
-              if (o === n || !o.enterDone) continue;
+              if (o === n || !o.enterDone || isNodeBonded(o, isLab)) continue;
               if (isLab) {
                 const isAnyValid = LAB_PAIRINGS.some(
                   (p) =>
@@ -966,7 +1227,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               } else {
                 if (o.pair === n.pair || S.eyeLinks[o.pair]) continue;
               }
-              if (Math.hypot(n.x - o.x, n.y - o.y) < nodeR * 2.05) {
+              if (Math.hypot(n.x - o.x, n.y - o.y) < nodeR * 1.72) {
                 triggerAnomaly(n, o);
                 break;
               }
@@ -1003,29 +1264,33 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
       };
 
       const pickHintTarget = (): HintArcTarget | null => {
-        for (const k of Object.keys(activePairs)) {
+        const keys = Object.keys(activePairs);
+        const ordered = [
+          ...keys.filter((k) => S.bonds[k] && !S.eyeLinks[k]),
+          ...keys.filter((k) => !S.bonds[k]),
+        ];
+        for (const k of ordered) {
           const p = activePairs[k];
           const A = findNode(p.a);
           const B = findNode(p.b);
           if (!A || !B) continue;
-          if (!S.bonds[k] || !S.eyeLinks[k]) {
-            return {
-              ax: A.x,
-              ay: A.y,
-              bx: B.x,
-              by: B.y,
-              colA: A.col,
-              colB: B.col,
-              bonded: Boolean(S.bonds[k]),
-              linked: Boolean(S.eyeLinks[k]),
-            };
-          }
+          return {
+            ax: A.x,
+            ay: A.y,
+            bx: B.x,
+            by: B.y,
+            colA: A.col,
+            colB: B.col,
+            bonded: Boolean(S.bonds[k]),
+            linked: Boolean(S.eyeLinks[k]),
+          };
         }
         return null;
       };
 
       const render = (dt: number) => {
         const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+        const reducedMotion = prefersReducedMotion();
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
         if (bgCanvas) {
@@ -1036,7 +1301,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         }
 
         ctx.save();
-        if (S.stageShake > 0) {
+        if (S.stageShake > 0 && !reducedMotion) {
           ctx.translate(
             Math.sin(S.time * 55) * 2.4 * S.stageShake,
             Math.cos(S.time * 48) * 2.0 * S.stageShake
@@ -1151,7 +1416,30 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             const b = findNode(p.b);
             if (!a || !b || !a.enterDone || !b.enterDone) continue;
             if (!S.bonds[k]) {
-              if (!isLab) {
+              if (isLab) {
+                if (a.drag !== null || b.drag !== null) {
+                  const pr = clamp(
+                    1 - Math.hypot(a.x - b.x, a.y - b.y) / magnetR,
+                    0,
+                    1
+                  );
+                  if (pr > 0.16) {
+                    drawCalligraphicLink(
+                      ctx,
+                      a.x,
+                      a.y,
+                      b.x,
+                      b.y,
+                      a.col,
+                      b.col,
+                      pr * 0.92,
+                      a.seed,
+                      S.time,
+                      pr <= 0.35
+                    );
+                  }
+                }
+              } else {
                 const pr = Math.max(a.prox, b.prox);
                 if (pr > 0.14) {
                   drawCalligraphicLink(
@@ -1308,7 +1596,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 time: S.time,
                 anomShake: S.anomShake,
                 bonded: isNodeBonded(n, isLab),
-                linked: !isLab && Boolean(S.eyeLinks[n.pair]),
+                linked: isNodeLinked(n, isLab),
                 complete: S.complete,
                 img: cutouts[n.id],
               });
@@ -1323,7 +1611,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 time: S.time,
                 anomShake: S.anomShake,
                 bonded: isNodeBonded(n, isLab),
-                linked: !isLab && Boolean(S.eyeLinks[n.pair]),
+                linked: isNodeLinked(n, isLab),
                 complete: S.complete,
                 img: cutouts[n.id],
               });
@@ -1364,9 +1652,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           stepEntrance(dt);
           physics(dt);
         } else {
+          const floatAmp = prefersReducedMotion() ? 0.8 : 5.5;
           for (const n of nodes) {
-            n.x = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5.5;
-            n.y = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5.5;
+            n.x = n.hx + Math.sin(S.time * 0.6 + n.seed) * floatAmp;
+            n.y = n.hy + Math.cos(S.time * 0.5 + n.seed) * floatAmp;
           }
         }
 
@@ -1387,9 +1676,11 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         }
 
         let anticipatingAnomaly = false;
-        if (draggedNode) {
+        if (draggedNode && !isNodeBonded(draggedNode, isLab)) {
           for (const o of nodes) {
-            if (o === draggedNode || !o.enterDone) continue;
+            if (o === draggedNode || !o.enterDone || isNodeBonded(o, isLab)) {
+              continue;
+            }
             const isCompatible = isLab
               ? LAB_PAIRINGS.some(
                   (p) =>
@@ -1507,13 +1798,25 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             best = n;
           }
         }
-        if (!best) return;
+        if (!best) {
+          if (Math.hypot(p.x - eye.x, p.y - eye.y) < eye.r * 1.28) {
+            propsRef.current.onEyeClick?.();
+          }
+          return;
+        }
         e.preventDefault();
         try {
           cvs.setPointerCapture(e.pointerId);
         } catch {
           // Ignore pointer capture errors on synthetic or unsupported events.
         }
+        tapCandidate = {
+          pointerId: e.pointerId,
+          x: p.x,
+          y: p.y,
+          t: S.time,
+          nodeId: best.id,
+        };
         pointers.set(e.pointerId, p);
         best.drag = e.pointerId;
         organicAudio.pickup();
@@ -1526,7 +1829,34 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
       };
 
       const releasePointer = (e: PointerEvent) => {
-        if (!pointers.has(e.pointerId)) return;
+        const hadPointer = pointers.has(e.pointerId);
+        if (
+          e.type === 'pointerup' &&
+          tapCandidate &&
+          tapCandidate.pointerId === e.pointerId
+        ) {
+          const p = toLocal(e);
+          const moved = Math.hypot(p.x - tapCandidate.x, p.y - tapCandidate.y);
+          if (S.time - tapCandidate.t < 0.28 && moved < 10) {
+            const n = findNode(tapCandidate.nodeId);
+            const meta = CUTOUT_META[tapCandidate.nodeId];
+            if (n && meta) {
+              propsRef.current.onMarginalia({
+                tag: `${n.fig} · ${meta.latin}`,
+                stampText: meta.sub,
+                stampTone: 'neutral',
+                quote: `«${meta.name}: ${meta.why}»`,
+                sub: 'Arrástralo hacia un ingrediente complementario para probar su sinergia.',
+                durationMs: 6000,
+              });
+            }
+          }
+          tapCandidate = null;
+        } else if (tapCandidate && tapCandidate.pointerId === e.pointerId) {
+          tapCandidate = null;
+        }
+
+        if (!hadPointer) return;
         pointers.delete(e.pointerId);
         for (const n of nodes) {
           if (n.drag === e.pointerId) {
@@ -1557,6 +1887,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           triggerStaggeredEntrance();
         },
         triggerHint,
+        selectKeyboardNode,
+        integrateBondedToEye,
       };
 
       initLevelState(propsRef.current.started);
@@ -1588,6 +1920,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         cancelAnimationFrame(rafId);
         window.clearTimeout(resizeT);
         window.clearTimeout(orientT);
+        window.clearTimeout(labCompleteT);
         controlsRef.current = null;
         window.removeEventListener('pointermove', onWindowPointerMove);
         window.removeEventListener('pointerleave', onWindowPointerLeave);
