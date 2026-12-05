@@ -121,112 +121,101 @@ def make_smooth_mask_glow(size: int, draw_fn, rgb: tuple[int, int, int], blur_r:
 
 
 def build_pupil_texture() -> None:
-    """240x240 painterly Renaissance iris collarette + deep velvet obsidian-umber pupil."""
+    """240x240 clean geometric digital-Renaissance optical aperture + golden astrolabe rings."""
     S = 240
     cx = cy = S / 2.0
-    rng = random.Random(42)
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 
-    # 1. Soft dark umber recess shadow around pupil edge
-    shadow = make_smooth_mask_glow(
+    # 1. Soft cool-indigo ambient glow around central optical lens
+    halo = make_smooth_mask_glow(
         S,
-        lambda d: d.ellipse([cx - 66, cy - 66, cx + 66, cy + 66], fill=150),
-        (16, 12, 9),
+        lambda d: d.ellipse([cx - 60, cy - 60, cx + 60, cy + 60], fill=90),
+        (24, 34, 48),
         blur_r=10.0,
     )
-    out = Image.alpha_composite(out, shadow)
+    out = Image.alpha_composite(out, halo)
 
-    # 2. Painterly tapered collarette strokes (no jagged PIL lines — smooth pixel polar shader!)
-    # Pre-generate 72 organic angular filament offsets
-    lobe_amps = [rng.uniform(0.76, 1.08) for _ in range(72)]
-    col_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    px = col_layer.load()
+    # 2. Concentric astrolabe / digital optical circuit rings + ticks + 8 micro-nodes
+    geo_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    px = geo_layer.load()
     for y in range(S):
         for x in range(S):
             dx, dy = x - cx, y - cy
             r = math.hypot(dx, dy)
-            if r < 34 or r > 112:
+            if r < 42 or r > 106:
                 continue
             ang = math.atan2(dy, dx)
             if ang < 0:
                 ang += math.tau
-            # Interpolate filament length smoothly
-            f_idx = (ang / math.tau) * len(lobe_amps)
-            i0 = int(f_idx) % len(lobe_amps)
-            i1 = (i0 + 1) % len(lobe_amps)
-            frac = f_idx - int(f_idx)
-            lobe = lobe_amps[i0] * (1.0 - frac) + lobe_amps[i1] * frac
 
-            # High-frequency bristle striations
-            stripe = 0.5 + 0.5 * math.sin(ang * 36.0 + math.sin(r * 0.14) * 1.4)
-            # Subtle 4-cardinal astrolabe shimmer
-            cardinal = max(abs(math.cos(ang)), abs(math.sin(ang))) ** 24
-            r_max = 88.0 * lobe + cardinal * 18.0
-            if r > r_max:
-                continue
+            # Clean concentric precision rings (r=47, r=72, r=94)
+            ring1 = math.exp(-((r - 47.0) ** 2) / 1.8)
+            ring2 = math.exp(-((r - 72.0) ** 2) / 1.1) * 0.72
+            ring3 = math.exp(-((r - 94.0) ** 2) / 1.0) * 0.45
 
-            # Fade smoothly from r=45 outward to r_max
-            edge_fade = max(0.0, 1.0 - max(0.0, r - 45.0) / max(1.0, r_max - 45.0))
-            alpha = int(round((0.35 + 0.65 * stripe + 0.35 * cardinal) * (edge_fade ** 1.35) * 185))
-            alpha = max(0, min(255, alpha))
+            # 16 symmetrical radial degree ticks between r=52 and r=65
+            tick_wave = math.cos(ang * 16.0)
+            tick = 0.0
+            if 51.0 <= r <= 65.0 and tick_wave > 0.94:
+                tick = ((tick_wave - 0.94) / 0.06) * 0.65
 
-            # Antique gold / burnt ochre impasto blend
-            gold_mix = min(1.0, stripe * 0.78 + cardinal * 0.4)
-            rr = int(138 + gold_mix * (242 - 138))
-            gg = int(98 + gold_mix * (212 - 98))
-            bb = int(32 + gold_mix * (128 - 32))
-            px[x, y] = (rr, gg, bb, alpha)
+            # 8 luminous constellation / circuit micro-nodes at r=72
+            node = 0.0
+            for k in range(8):
+                a_k = k * (math.pi / 4.0)
+                nx, ny = cx + math.cos(a_k) * 72.0, cy + math.sin(a_k) * 72.0
+                nd = math.hypot(x - nx, y - ny)
+                if nd < 5.0:
+                    node = max(node, math.exp(-(nd ** 2) / 5.5) * 0.92)
 
-    out = Image.alpha_composite(out, col_layer)
+            strength = min(1.0, ring1 + ring2 + ring3 + tick + node)
+            if strength > 0.02:
+                # Warm champagne gold -> bright ivory on nodes
+                rr = int(218 + node * (252 - 218))
+                gg = int(180 + node * (244 - 180))
+                bb = int(96 + node * (210 - 96))
+                aa = int(round(strength * 225))
+                px[x, y] = (min(255, rr), min(255, gg), min(255, bb), min(255, aa))
 
-    # 3. Deep velvet obsidian-umber pupil (r=48) with subtle painterly collar rim
+    out = Image.alpha_composite(out, geo_layer)
+
+    # 3. Clean circular optical lens aperture (r=46, warm obsidian-indigo velvet, zero creepy wavy edges)
     pupil = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     ppx = pupil.load()
     for y in range(S):
         for x in range(S):
-            dx, dy = x - cx, y - cy
-            ang = math.atan2(dy, dx)
-            # Subtle micro-organic pupil border (±1.2px impasto irregularity)
-            r = math.hypot(dx, dy) + math.sin(ang * 7.0) * 0.8 + math.cos(ang * 13.0) * 0.5
-            if r <= 51.0:
-                if r <= 42.5:
-                    t = r / 42.5
-                    # Warm deep obsidian velvet (#060504 -> #14100C)
-                    ppx[x, y] = (int(6 + t * 14), int(5 + t * 11), int(4 + t * 8), 252)
+            r = math.hypot(x - cx, y - cy)
+            if r <= 48.0:
+                if r <= 44.0:
+                    t = r / 44.0
+                    # Deep optical glass slate (#141A24 -> #0A0D12)
+                    rr = int(20 - t * 10)
+                    gg = int(26 - t * 13)
+                    bb = int(36 - t * 18)
+                    ppx[x, y] = (rr, gg, bb, 248)
                 else:
-                    t = (r - 42.5) / 8.5
-                    # Thin antique-gold impasto catch on rim then feather to 0
-                    rim = math.exp(-((r - 44.5) ** 2) / 3.5)
-                    rr = int(18 + rim * 168)
-                    gg = int(14 + rim * 130)
-                    bb = int(10 + rim * 58)
-                    aa = int(round(252 * max(0.0, (1.0 - t) ** 1.5)))
-                    ppx[x, y] = (min(255, rr), min(255, gg), min(255, bb), aa)
+                    t = (r - 44.0) / 4.0
+                    ppx[x, y] = (18, 22, 28, int(round(248 * max(0.0, 1.0 - t))))
 
     out = Image.alpha_composite(out, pupil)
     out.save(os.path.join(OUT_DIR, "giuseppe-pupil.webp"), "WEBP", quality=92, method=6)
 
 
 def build_glint_textures() -> None:
-    """Procedural Old Master warm lead-white & Naples-yellow oil impasto specular glints (zero dark edges)."""
-    # 1. Primary corneal curved painterly catchlight (128x128)
+    """Friendly curved studio-animation specular catchlights in warm lead-white & gold."""
+    # 1. Primary friendly rounded specular catchlight (128x128)
     S1 = 128
     g1 = make_smooth_mask_glow(
-        S1, lambda d: d.ellipse([20, 22, 108, 104], fill=75), (252, 244, 222), blur_r=16.0
+        S1, lambda d: d.ellipse([18, 20, 110, 108], fill=88), (255, 246, 224), blur_r=15.0
     )
-    g2 = make_smooth_mask_glow(
-        S1,
-        lambda d: d.polygon([(36, 58), (48, 34), (82, 28), (94, 44), (72, 68), (44, 72)], fill=215),
-        (246, 233, 200),
-        blur_r=4.2,
-    )
-    g3 = make_smooth_mask_glow(
-        S1,
-        lambda d: d.line([(45, 56), (56, 39), (80, 35)], fill=250, width=10, joint="curve"),
-        (255, 253, 247),
-        blur_r=1.8,
-    )
-    main_glint = Image.alpha_composite(Image.alpha_composite(g1, g2), g3)
+    # Soft rotated warm oval highlight
+    oval = Image.new("L", (S1, S1), 0)
+    ImageDraw.Draw(oval).ellipse([32, 44, 96, 84], fill=245)
+    oval = oval.rotate(-30, resample=Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(radius=2.2))
+    g2 = Image.new("RGBA", (S1, S1), (255, 253, 246, 255))
+    g2.putalpha(oval)
+
+    main_glint = Image.alpha_composite(g1, g2)
     main_glint.save(os.path.join(OUT_DIR, "giuseppe-glint-main.webp"), "WEBP", quality=92, method=6)
 
     # 2. Secondary Naples-yellow warm dab (96x96)

@@ -328,7 +328,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         hitR = Math.max(nodeR + 18, 44);
         magnetR = U * 0.31;
 
-        const rigSz = clamp(eye.r * 2.55, 114, 198);
+        const rigSz = clamp(eye.r * 2.26, 104, 174);
         propsRef.current.rigRef.current?.layout(eye.x, eye.y, rigSz);
 
         if (
@@ -357,7 +357,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             area.y + area.h - nodeR - 36
           );
           const s = (n.slotAng * Math.PI) / 180;
-          const R = eye.r + nodeR * 2.45;
+          const R = eye.r + nodeR * 2.68;
           n.sx = clamp(eye.x + Math.cos(s) * R, nodeR + 18, W - nodeR - 18);
           n.sy = clamp(
             eye.y + Math.sin(s) * R,

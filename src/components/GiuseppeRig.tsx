@@ -26,8 +26,8 @@ interface EmotionParams {
 }
 
 const EMOTIONS: Record<EmotionName, EmotionParams> = {
-  idle: { cheek: 0.04, pupil: 1.0, ringSpd: 1.0, irisY: 1.0, shutter: 0.1, wob: 0, happy: 0.0 },
-  curious: { cheek: 0.0, pupil: 1.18, ringSpd: 1.6, irisY: 1.04, shutter: 0.08, wob: 0, happy: 0.0 },
+  idle: { cheek: 0.2, pupil: 1.08, ringSpd: 1.0, irisY: 1.0, shutter: 0.05, wob: 0, happy: 0.06 },
+  curious: { cheek: 0.14, pupil: 1.2, ringSpd: 1.6, irisY: 1.03, shutter: 0.04, wob: 0, happy: 0.04 },
   suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.3, wob: 0, happy: 0.0 },
   analyzing: { cheek: 0.22, pupil: 1.22, ringSpd: 4.8, irisY: 1.04, shutter: 0.04, wob: 0, happy: 0.12 },
   bonded: { cheek: 0.92, pupil: 1.24, ringSpd: 2.5, irisY: 0.92, shutter: 0.02, wob: 0, happy: 0.65 },
@@ -112,6 +112,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
     const irisRef = useRef<SVGGElement | null>(null);
     const irisStop0Ref = useRef<SVGStopElement | null>(null);
     const irisStop1Ref = useRef<SVGStopElement | null>(null);
+    const digitalGridRef = useRef<SVGGElement | null>(null);
     const pupilDotRef = useRef<SVGCircleElement | null>(null);
     const pupilRef = useRef<SVGGElement | null>(null);
     const scanTickRef = useRef<SVGGElement | null>(null);
@@ -403,6 +404,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             'transform',
             `translate(${(110 + gx).toFixed(2)} ${(110 + gy).toFixed(2)})`
           );
+          digitalGridRef.current?.setAttribute(
+            'transform',
+            `rotate(${(-deg * 0.6).toFixed(2)})`
+          );
           pupilRef.current?.setAttribute(
             'transform',
             `translate(${(gx * 0.28).toFixed(2)} ${(gy * 0.28).toFixed(2)}) scale(${pupil.toFixed(3)})`
@@ -473,10 +478,9 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
 
           <radialGradient id="g-socket-grad" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#0E0D0C" stopOpacity="0" />
-            <stop offset="56%" stopColor="#0E0D0C" stopOpacity="0" />
-            <stop offset="78%" stopColor="#0E0D0C" stopOpacity="0.54" />
-            <stop offset="93%" stopColor="#0A0908" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#080706" stopOpacity="1" />
+            <stop offset="64%" stopColor="#0E0D0C" stopOpacity="0" />
+            <stop offset="84%" stopColor="#0E0D0C" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#141210" stopOpacity="0.76" />
           </radialGradient>
 
           <filter
@@ -515,11 +519,11 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             <stop
               ref={irisStop0Ref}
               id="iris-stop-0"
-              offset="50%"
+              offset="55%"
               stopColor="#00BFA6"
             />
-            <stop offset="82%" stopColor="#141210" />
-            <stop offset="100%" stopColor="#0B0A09" />
+            <stop offset="86%" stopColor="#13262A" />
+            <stop offset="100%" stopColor="#0E1318" />
           </radialGradient>
 
           <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1">
@@ -534,22 +538,22 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             {!ringLoaded && (
               <g id="g-ring-vec">
                 <circle
-                  r="136"
+                  r="164"
                   fill="none"
                   stroke="url(#g-gold)"
-                  strokeWidth="1.3"
+                  strokeWidth="1.4"
                   opacity="0.82"
                 />
                 <circle
-                  r="126"
+                  r="152"
                   fill="none"
                   stroke="url(#g-gold)"
-                  strokeWidth="0.95"
+                  strokeWidth="1"
                   strokeDasharray="3 7"
                   opacity="0.58"
                 />
                 <path
-                  d="M0 -145 L3.5 -132 L-3.5 -132 Z M0 145 L3.5 132 L-3.5 132 Z M-145 0 L-132 3.5 L-132 -3.5 Z M145 0 L132 3.5 L132 -3.5 Z"
+                  d="M0 -174 L4 -158 L-4 -158 Z M0 174 L4 158 L-4 158 Z M-174 0 L-158 4 L-158 -4 Z M174 0 L158 4 L158 -4 Z"
                   fill="url(#g-gold)"
                 />
               </g>
@@ -557,10 +561,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             <image
               id="g-ring-oil"
               href="/assets/giuseppe-ring.webp"
-              x="-158"
-              y="-158"
-              width="316"
-              height="316"
+              x="-218"
+              y="-218"
+              width="436"
+              height="436"
               onLoad={() => setRingLoaded(true)}
             />
           </g>
@@ -593,8 +597,39 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
                   y="-72"
                   width="144"
                   height="144"
-                  style={{ mixBlendMode: 'multiply', opacity: 0.88 }}
+                  style={{ mixBlendMode: 'multiply', opacity: 0.32 }}
                 />
+              </g>
+
+              <g ref={digitalGridRef} id="g-digital-iris" aria-hidden="true">
+                <circle
+                  r="46"
+                  fill="none"
+                  stroke="#FAF8F3"
+                  strokeWidth="0.75"
+                  strokeDasharray="2 6"
+                  opacity="0.42"
+                />
+                <circle
+                  r="34"
+                  fill="none"
+                  stroke="#F2D98D"
+                  strokeWidth="0.9"
+                  opacity="0.48"
+                />
+                <polygon
+                  points="0,-46 39.8,-23 39.8,23 0,46 -39.8,23 -39.8,-23"
+                  fill="none"
+                  stroke="#FAF8F3"
+                  strokeWidth="0.55"
+                  opacity="0.24"
+                />
+                <circle cx="0" cy="-46" r="1.5" fill="#FAF8F3" opacity="0.65" />
+                <circle cx="39.8" cy="-23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+                <circle cx="39.8" cy="23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+                <circle cx="0" cy="46" r="1.5" fill="#FAF8F3" opacity="0.65" />
+                <circle cx="-39.8" cy="23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+                <circle cx="-39.8" cy="-23" r="1.5" fill="#FAF8F3" opacity="0.65" />
               </g>
 
               <g ref={scanTickRef} id="g-scan-tick" style={{ opacity: 0 }}>
@@ -612,9 +647,9 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
                 <circle
                   ref={pupilDotRef}
                   id="pupil-dot"
-                  r="11"
+                  r="14"
                   fill="#38BDF8"
-                  opacity="0.24"
+                  opacity="0.36"
                   filter="url(#soft-cornea-glow)"
                 />
                 <image
@@ -711,15 +746,15 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           />
           <image
             href="/assets/giuseppe-glint-main.webp"
-            x="76"
-            y="79"
-            width="34"
-            height="34"
+            x="78"
+            y="76"
+            width="38"
+            height="38"
           />
           <image
             href="/assets/giuseppe-glint-sec.webp"
-            x="117"
-            y="111"
+            x="118"
+            y="112"
             width="24"
             height="24"
           />

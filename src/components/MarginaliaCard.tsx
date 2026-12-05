@@ -32,8 +32,8 @@ export function MarginaliaCard({
       const box = margBoxRef.current;
       if (!box) return;
       const boxBottom = topPx + box.offsetHeight;
-      const eyeTop = eyeMetrics.y - eyeMetrics.rigSz * 0.58;
-      const nextH = Math.max(14, Math.min(150, eyeTop - boxBottom - 10));
+      const eyeTop = eyeMetrics.y - eyeMetrics.rigSz * 0.81;
+      const nextH = Math.max(12, Math.min(140, eyeTop - boxBottom - 10));
       setStemH(Math.round(nextH));
     };
 

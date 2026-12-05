@@ -41,10 +41,9 @@ export function MiniGiuseppeEye({
 
         <radialGradient id={socketGradId} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#0E0D0C" stopOpacity="0" />
-          <stop offset="56%" stopColor="#0E0D0C" stopOpacity="0" />
-          <stop offset="78%" stopColor="#0E0D0C" stopOpacity="0.54" />
-          <stop offset="93%" stopColor="#0A0908" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#080706" stopOpacity="1" />
+          <stop offset="64%" stopColor="#0E0D0C" stopOpacity="0" />
+          <stop offset="84%" stopColor="#0E0D0C" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#141210" stopOpacity="0.76" />
         </radialGradient>
 
         <filter
@@ -59,9 +58,9 @@ export function MiniGiuseppeEye({
 
         <radialGradient id={irisEnamelId} cx="42%" cy="38%" r="60%">
           <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="50%" stopColor="#00BFA6" />
-          <stop offset="82%" stopColor="#141210" />
-          <stop offset="100%" stopColor="#0B0A09" />
+          <stop offset="55%" stopColor="#00BFA6" />
+          <stop offset="86%" stopColor="#13262A" />
+          <stop offset="100%" stopColor="#0E1318" />
         </radialGradient>
 
         <linearGradient id={goldGradId} x1="0" y1="0" x2="1" y2="1">
@@ -78,10 +77,10 @@ export function MiniGiuseppeEye({
         <g transform="translate(110 110)">
           <image
             href="/assets/giuseppe-ring.webp"
-            x="-158"
-            y="-158"
-            width="316"
-            height="316"
+            x="-218"
+            y="-218"
+            width="436"
+            height="436"
           />
         </g>
       </g>
@@ -101,14 +100,39 @@ export function MiniGiuseppeEye({
               y="-72"
               width="144"
               height="144"
-              style={{ mixBlendMode: 'multiply', opacity: 0.88 }}
+              style={{ mixBlendMode: 'multiply', opacity: 0.32 }}
             />
           </g>
 
+          <g aria-hidden="true">
+            <circle
+              r="46"
+              fill="none"
+              stroke="#FAF8F3"
+              strokeWidth="0.75"
+              strokeDasharray="2 6"
+              opacity="0.42"
+            />
+            <circle r="34" fill="none" stroke="#F2D98D" strokeWidth="0.9" opacity="0.48" />
+            <polygon
+              points="0,-46 39.8,-23 39.8,23 0,46 -39.8,23 -39.8,-23"
+              fill="none"
+              stroke="#FAF8F3"
+              strokeWidth="0.55"
+              opacity="0.24"
+            />
+            <circle cx="0" cy="-46" r="1.5" fill="#FAF8F3" opacity="0.65" />
+            <circle cx="39.8" cy="-23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+            <circle cx="39.8" cy="23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+            <circle cx="0" cy="46" r="1.5" fill="#FAF8F3" opacity="0.65" />
+            <circle cx="-39.8" cy="23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+            <circle cx="-39.8" cy="-23" r="1.5" fill="#FAF8F3" opacity="0.65" />
+          </g>
+
           <circle
-            r="11"
+            r="14"
             fill="#38BDF8"
-            opacity="0.24"
+            opacity="0.36"
             filter={`url(#${corneaGlowId})`}
           />
           <image
@@ -130,7 +154,7 @@ export function MiniGiuseppeEye({
 
         <g
           className={happyLoop ? 'prev-cheek-smile' : undefined}
-          transform={happyLoop ? undefined : 'translate(0 36)'}
+          transform={happyLoop ? undefined : 'translate(0 30)'}
         >
           <path
             d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
@@ -165,15 +189,15 @@ export function MiniGiuseppeEye({
         />
         <image
           href="/assets/giuseppe-glint-main.webp"
-          x="76"
-          y="79"
-          width="34"
-          height="34"
+          x="78"
+          y="76"
+          width="38"
+          height="38"
         />
         <image
           href="/assets/giuseppe-glint-sec.webp"
-          x="117"
-          y="111"
+          x="118"
+          y="112"
           width="24"
           height="24"
         />

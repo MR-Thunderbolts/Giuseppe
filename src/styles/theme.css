@@ -698,13 +698,52 @@ body {
   margin-top: 8px;
 }
 
+/* Zero-scroll viewport-responsive sizing for Onboarding ("¿Quién es Giuseppe?") & HowGiuseppe */
+#intro .plate-modal {
+  max-width: 740px;
+  padding: clamp(14px, 2.4dvh, 22px) clamp(18px, 3vw, 28px);
+}
+
+#intro .modal-cherub-bar {
+  margin: -4px 0 6px;
+}
+
+#intro .cherub-crest {
+  height: clamp(30px, 4.8dvh, 40px);
+}
+
 /* 2-Step Onboarding Stepper & Hero Stage */
 .onb-stepper {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: clamp(6px, 1.2dvh, 11px);
+}
+
+#intro h2 {
+  font-size: clamp(22px, 3.8dvh, 32px);
+}
+
+#intro .lead {
+  font-size: clamp(14px, 2.05dvh, 15.8px);
+  line-height: 1.32;
+  margin-top: clamp(6px, 1.1dvh, 9px);
+}
+
+#intro p {
+  font-size: clamp(12.5px, 1.85dvh, 13.8px);
+  line-height: 1.42;
+  margin-top: 5px;
+}
+
+#intro .modal-actions {
+  margin-top: clamp(10px, 1.8dvh, 15px);
+}
+
+#intro .cta {
+  min-height: clamp(38px, 5.4dvh, 44px);
+  font-size: 14px;
 }
 
 .onb-step-pill {
@@ -712,13 +751,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 5px 13px;
   border: 1px solid var(--hairline);
   background: var(--paper-bg);
   font-family: var(--serif);
   font-variant-caps: all-small-caps;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
   cursor: pointer;
@@ -739,8 +778,8 @@ body {
 
 .onb-hero-stage {
   position: relative;
-  height: 214px;
-  margin-top: 14px;
+  height: clamp(124px, 21dvh, 172px);
+  margin-top: clamp(8px, 1.4dvh, 12px);
   background-color: #F4F1EA;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(20, 18, 16, 0.055) 1px, transparent 0),
@@ -759,8 +798,8 @@ body {
 
 .onb-hero-orbit {
   position: absolute;
-  width: 200px;
-  height: 200px;
+  width: clamp(130px, 22dvh, 176px);
+  height: clamp(130px, 22dvh, 176px);
   border-radius: 50%;
   border: 1px dashed rgba(197, 155, 67, 0.56);
   pointer-events: none;
@@ -778,8 +817,8 @@ body {
 
 .onb-float-botanical {
   position: absolute;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 1px solid rgba(20, 18, 16, 0.45);
   box-shadow:
@@ -793,32 +832,32 @@ body {
 }
 
 .onb-float-botanical img {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
   filter: drop-shadow(0 2px 4px rgba(20, 18, 16, 0.18));
 }
 
 .onb-float-botanical.pos-tl {
-  top: 18px;
+  top: 10px;
   left: 14%;
   animation: onbFloatA 5.2s ease-in-out infinite;
 }
 
 .onb-float-botanical.pos-tr {
-  top: 18px;
+  top: 10px;
   right: 14%;
   animation: onbFloatB 5.8s ease-in-out infinite;
 }
 
 .onb-float-botanical.pos-bl {
-  bottom: 18px;
+  bottom: 10px;
   left: 17%;
   animation: onbFloatB 5.5s ease-in-out infinite 0.5s;
 }
 
 .onb-float-botanical.pos-br {
-  bottom: 18px;
+  bottom: 10px;
   right: 17%;
   animation: onbFloatA 6s ease-in-out infinite 0.4s;
 }
@@ -840,8 +879,8 @@ body {
 .onb-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: clamp(7px, 1.2dvh, 10px);
 }
 
 .onb-pill {
@@ -871,20 +910,20 @@ body {
 .onb-steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 16px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .onb-card {
   background: var(--paper-bg);
   border: 1px solid var(--hairline-strong);
-  padding: 11px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
 }
 
 .onb-stage {
-  height: 110px;
+  height: clamp(84px, 14dvh, 104px);
   background-color: #F4F1EA;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(20, 18, 16, 0.05) 1px, transparent 0),
@@ -894,7 +933,7 @@ body {
   border: 1px solid var(--hairline);
   position: relative;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -915,12 +954,12 @@ body {
 }
 
 .onb-tip-strip {
-  margin-top: 12px;
-  padding: 8px 12px;
+  margin-top: 8px;
+  padding: 6px 10px;
   border: 1px dashed rgba(138, 103, 34, 0.55);
   background: var(--paper-bg);
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.38;
   color: var(--ink-muted);
   text-align: center;
 }
@@ -1647,11 +1686,15 @@ body {
   margin-top: 6px;
 }
 
+#howGiuseppeModal .plate-modal {
+  padding: clamp(16px, 2.5dvh, 24px) 26px;
+}
+
 .how-steps-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 16px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .how-step-card {
@@ -1660,7 +1703,7 @@ body {
   box-shadow:
     inset 0 0 0 2px var(--paper-plate),
     inset 0 0 0 3px rgba(197, 155, 67, 0.25);
-  padding: 14px;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
 }
@@ -1677,56 +1720,56 @@ body {
 .how-step-title {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.2;
   color: var(--ink);
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .plate-modal .how-step-desc {
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--ink-muted);
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .how-section-kicker {
   font-family: var(--serif);
   font-variant-caps: all-small-caps;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.12em;
   color: var(--botanical);
-  margin-top: 18px;
-  padding-bottom: 6px;
+  margin-top: 12px;
+  padding-bottom: 5px;
   border-bottom: 1px solid var(--hairline);
 }
 
 .glossary-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-top: 12px;
+  gap: 9px;
+  margin-top: 9px;
 }
 
 .glossary-card {
   background: var(--paper-bg);
   border: 1px solid var(--hairline);
-  padding: 11px 13px;
+  padding: 9px 11px;
 }
 
 .glossary-term {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--ink);
 }
 
 .plate-modal .glossary-def {
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.38;
   color: var(--ink-muted);
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .kb-assist-bar {
@@ -1846,28 +1889,44 @@ body {
     gap: 4px;
   }
   .plate-modal {
-    padding: 20px 18px 18px;
+    padding: 16px 15px 15px;
+  }
+  #intro .plate-modal {
+    padding: 12px 14px 13px;
   }
   .onb-hero-stage {
-    height: 164px;
+    height: 130px;
   }
   .onb-float-botanical {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
   }
   .onb-float-botanical img {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
   }
-  .onb-float-botanical.pos-tl { left: 8%; top: 14px; }
-  .onb-float-botanical.pos-tr { right: 8%; top: 14px; }
-  .onb-float-botanical.pos-bl { left: 10%; bottom: 14px; }
-  .onb-float-botanical.pos-br { right: 10%; bottom: 14px; }
+  .onb-float-botanical.pos-tl { left: 6%; top: 10px; }
+  .onb-float-botanical.pos-tr { right: 6%; top: 10px; }
+  .onb-float-botanical.pos-bl { left: 8%; bottom: 10px; }
+  .onb-float-botanical.pos-br { right: 8%; bottom: 10px; }
   .onb-steps {
     grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #intro .onb-card {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    column-gap: 10px;
+    align-items: center;
+    padding: 8px;
+  }
+  #intro .onb-card .onb-stage {
+    grid-row: span 2;
+    height: 76px;
+    margin-bottom: 0;
   }
   .onb-stage {
-    height: 86px;
+    height: 78px;
   }
   .mh-btn span.hide-xs {
     display: none;

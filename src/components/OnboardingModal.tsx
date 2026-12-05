@@ -99,7 +99,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                       <img src="/assets/repollo.webp" alt="Repollo" />
                     </div>
                     <div className="onb-hero-eye">
-                      <MiniGiuseppeEye size={136} />
+                      <MiniGiuseppeEye size={94} />
                     </div>
                     <div className="onb-float-botanical pos-bl">
                       <img src="/assets/cacao.webp" alt="Cacao" />
@@ -125,14 +125,13 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                   </div>
 
                   <p className="lead">
-                    Así como el pintor renacentista Giuseppe Arcimboldo componía retratos con frutas y
-                    hortalizas, la inteligencia artificial chilena de NotCo compone alimentos a partir
-                    del reino vegetal.
+                    Inspirado en el pintor renacentista <strong>Giuseppe Arcimboldo</strong>, quien
+                    componía retratos con frutas y hortalizas, la inteligencia artificial chilena de
+                    NotCo recrea alimentos usando moléculas del reino vegetal.
                   </p>
                   <p>
-                    Giuseppe analiza la estructura molecular de alimentos de origen animal —aroma,
-                    textura, color y emulsión— y cruza especies botánicas para encontrar combinaciones
-                    inesperadas capaces de recrearlos.
+                    Giuseppe analiza aroma, textura, color y emulsión para encontrar combinaciones
+                    inesperadas de plantas capaces de replicar sabores cotidianos sin origen animal.
                   </p>
 
                   <div className="modal-actions">
@@ -250,7 +249,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                           <span className="prev-pair-dot" />
                           <img src="/assets/repollo.webp" alt="" />
                         </div>
-                        <MiniGiuseppeEye size={74} happyLoop />
+                        <MiniGiuseppeEye size={56} happyLoop />
                       </div>
                       <div className="onb-title">2. Lleva a Giuseppe</div>
                       <div className="onb-desc">
