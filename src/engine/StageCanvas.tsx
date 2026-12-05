@@ -1,0 +1,1641 @@
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import {
+  CUTOUT_META,
+  LAB_ANGLES,
+  LAB_INGREDIENT_KEYS,
+  LAB_PAIRINGS,
+  PRODUCTS,
+} from '../data/catalog';
+import type {
+  EmotionName,
+  EyeMetrics,
+  HudSnapshot,
+  IngredientKey,
+  MarginaliaPayload,
+  ProductKey,
+  RigHandle,
+  StageHandle,
+} from '../types/giuseppe';
+import {
+  type BotanicalNodeView,
+  buildPaperBackground,
+  type CutoutMap,
+  drawBotanicalNode,
+  drawCalligraphicLink,
+  drawHintArc,
+  drawInkBlot,
+  drawMandala,
+  drawSunburst,
+  drawSynthesisWave,
+  drawWaxSeal,
+  type HintArcTarget,
+  INGREDIENT_COLORS,
+  linkControlPt,
+  preloadCutouts,
+  quadPt,
+} from './canvasFx';
+import { clamp, easeInCubic, easeOutBack, lerp } from './math';
+import { organicAudio } from './organicAudio';
+
+export interface StageCanvasProps {
+  currentProd: ProductKey;
+  labMode: boolean;
+  started: boolean;
+  demoMode: boolean;
+  rigRef: React.RefObject<RigHandle | null>;
+  onMarginalia: (payload: MarginaliaPayload) => void;
+  onHideMarginalia: () => void;
+  onHudSnapshot: (snap: HudSnapshot) => void;
+  onSynthesisReady: (prodKey: ProductKey) => void;
+  onEyeMetrics: (metrics: EyeMetrics) => void;
+}
+
+interface SimNode extends BotanicalNodeView {
+  pair: string;
+  role: 'partner' | 'distractor' | 'lab';
+  homeAng: number;
+  slotAng: number;
+  vx: number;
+  vy: number;
+  hx: number;
+  hy: number;
+  sx: number;
+  sy: number;
+  cx0: number;
+  cy0: number;
+  enterFromX: number;
+  enterFromY: number;
+  enterDelay: number;
+}
+
+interface ActivePair {
+  key: string;
+  a: IngredientKey;
+  b: IngredientKey;
+  resLabel: string;
+  title: string;
+  quote: string;
+  sub: string;
+}
+
+interface TimedEffect {
+  x: number;
+  y: number;
+  R: number;
+  life: number;
+  dur: number;
+  accent?: string;
+  seed?: number;
+}
+
+interface SimState {
+  time: number;
+  bonds: Record<string, boolean>;
+  eyeLinks: Record<string, boolean>;
+  bondAt: Record<string, number>;
+  bondPop: Record<string, number>;
+  complete: boolean;
+  climaxT: number | null;
+  simShown: number;
+  mandalas: TimedEffect[];
+  sunbursts: TimedEffect[];
+  inkBlots: TimedEffect[];
+  anomalyCooldown: number;
+  anomShake: number;
+  stageShake: number;
+  hintTimer: number;
+  waveOutDone: boolean;
+  rigFaded: boolean;
+  climaxMargHidden: boolean;
+  labDiscovered: Set<string>;
+  lastCursorMoveT: number;
+  lastDragActivityT: number;
+  idleNextSwitchT: number;
+  idleLook: { x: number; y: number };
+  forcedMood: EmotionName | null;
+  moodTimer: number;
+}
+
+interface EngineControls {
+  initLevelState: (animateEntrance: boolean) => void;
+  onGameStart: () => void;
+  triggerHint: () => void;
+}
+
+export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
+  function StageCanvas(props, ref) {
+    const { currentProd, labMode, started } = props;
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const propsRef = useRef<StageCanvasProps>(props);
+    propsRef.current = props;
+
+    const controlsRef = useRef<EngineControls | null>(null);
+    const prevPropsRef = useRef<{
+      prod: ProductKey;
+      lab: boolean;
+      started: boolean;
+    } | null>(null);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        resetLevel(animate = true) {
+          controlsRef.current?.initLevelState(animate);
+        },
+        triggerHint() {
+          controlsRef.current?.triggerHint();
+        },
+      }),
+      []
+    );
+
+    useEffect(() => {
+      const cvs = canvasRef.current;
+      if (!cvs) return;
+      const ctx = cvs.getContext('2d');
+      if (!ctx) return;
+
+      let disposed = false;
+      let rafId = 0;
+      let resizeT = 0;
+      let orientT = 0;
+
+      let W = 0;
+      let H = 0;
+      let DPR = 1;
+      let U = 300;
+      const area = { x: 0, y: 0, w: 0, h: 0 };
+      const eye = { x: 0, y: 0, r: 52 };
+      let nodeR = 38;
+      let hitR = 48;
+      let magnetR = 160;
+      let bgCanvas: HTMLCanvasElement | null = null;
+
+      const cutouts: CutoutMap = {};
+      preloadCutouts(260, (key, img) => {
+        if (!disposed) cutouts[key] = img;
+      });
+
+      let nodes: SimNode[] = [];
+      let activePairs: Record<string, ActivePair> = {};
+      const pointers = new Map<number, { x: number; y: number }>();
+      const hoverPtr = { x: 0, y: 0, active: false };
+
+      let lastHud: HudSnapshot | null = null;
+      let lastEyeMetrics: EyeMetrics | null = null;
+      let prevMood: EmotionName = 'idle';
+
+      const S: SimState = {
+        time: 0,
+        bonds: {},
+        eyeLinks: {},
+        bondAt: {},
+        bondPop: {},
+        complete: false,
+        climaxT: null,
+        simShown: 0,
+        mandalas: [],
+        sunbursts: [],
+        inkBlots: [],
+        anomalyCooldown: 0,
+        anomShake: 0,
+        stageShake: 0,
+        hintTimer: 0,
+        waveOutDone: false,
+        rigFaded: false,
+        climaxMargHidden: false,
+        labDiscovered: new Set(),
+        lastCursorMoveT: 0,
+        lastDragActivityT: 0,
+        idleNextSwitchT: 0,
+        idleLook: { x: 0, y: 0 },
+        forcedMood: null,
+        moodTimer: 0,
+      };
+
+      const findNode = (id: IngredientKey): SimNode | undefined =>
+        nodes.find((n) => n.id === id);
+
+      const partnerOf = (n: SimNode): SimNode | undefined => {
+        const p = activePairs[n.pair];
+        if (!p) return undefined;
+        return findNode(p.a === n.id ? p.b : p.a);
+      };
+
+      const isNodeLinked = (n: SimNode, isLab: boolean): boolean => {
+        if (!isLab) return Boolean(S.eyeLinks[n.pair]);
+        return LAB_PAIRINGS.some(
+          (p) => (p.a === n.id || p.b === n.id) && Boolean(S.eyeLinks[p.key])
+        );
+      };
+
+      const isNodeBonded = (n: SimNode, isLab: boolean): boolean => {
+        if (!isLab) return Boolean(S.bonds[n.pair]);
+        return LAB_PAIRINGS.some(
+          (p) => (p.a === n.id || p.b === n.id) && Boolean(S.bonds[p.key])
+        );
+      };
+
+      const layoutPositions = () => {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        const maxPx = 3.2e6;
+        if (W * H * DPR * DPR > maxPx) {
+          DPR = Math.max(1, Math.sqrt(maxPx / (W * H)));
+        }
+        cvs.width = Math.max(1, Math.round(W * DPR));
+        cvs.height = Math.max(1, Math.round(H * DPR));
+        cvs.style.width = `${W}px`;
+        cvs.style.height = `${H}px`;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        const mastEl =
+          document.getElementById('masthead') ??
+          document.querySelector<HTMLElement>('.masthead');
+        const botEl =
+          document.getElementById('bottomBar') ??
+          document.querySelector<HTMLElement>('.bottom-bar, .bottombar');
+
+        const top = mastEl
+          ? mastEl.classList.contains('hidden')
+            ? mastEl.offsetHeight || 64
+            : Math.max(0, mastEl.getBoundingClientRect().bottom)
+          : 64;
+        const bot = botEl
+          ? botEl.classList.contains('hidden')
+            ? H - (botEl.offsetHeight || 72)
+            : Math.min(H, botEl.getBoundingClientRect().top)
+          : H - 72;
+
+        area.x = 0;
+        area.y = top + 8;
+        area.w = W;
+        area.h = Math.max(200, bot - top - 16);
+        U = Math.min(area.w, area.h);
+
+        eye.x = W * 0.5;
+        eye.y = area.y + area.h * 0.49;
+        eye.r = clamp(U * 0.12, 40, 74);
+        nodeR = clamp(U * 0.082, 28, 45);
+        hitR = Math.max(nodeR + 18, 44);
+        magnetR = U * 0.48;
+
+        const rigSz = clamp(eye.r * 2.55, 114, 198);
+        propsRef.current.rigRef.current?.layout(eye.x, eye.y, rigSz);
+
+        if (
+          !lastEyeMetrics ||
+          lastEyeMetrics.x !== eye.x ||
+          lastEyeMetrics.y !== eye.y ||
+          lastEyeMetrics.r !== eye.r ||
+          lastEyeMetrics.rigSz !== rigSz
+        ) {
+          lastEyeMetrics = { x: eye.x, y: eye.y, r: eye.r, rigSz };
+          propsRef.current.onEyeMetrics(lastEyeMetrics);
+        }
+
+        const portrait = area.h > area.w * 1.05;
+        const rx = Math.min(area.w * 0.36, U * 0.72);
+        const ry = portrait
+          ? Math.min(area.h * 0.36, U * 0.88)
+          : Math.min(area.h * 0.36, U * 0.64);
+
+        for (const n of nodes) {
+          const a = (n.homeAng * Math.PI) / 180;
+          n.hx = clamp(eye.x + Math.cos(a) * rx, nodeR + 18, W - nodeR - 18);
+          n.hy = clamp(
+            eye.y + Math.sin(a) * ry,
+            area.y + nodeR + 14,
+            area.y + area.h - nodeR - 36
+          );
+          const s = (n.slotAng * Math.PI) / 180;
+          const R = eye.r + nodeR * 2.45;
+          n.sx = clamp(eye.x + Math.cos(s) * R, nodeR + 18, W - nodeR - 18);
+          n.sy = clamp(
+            eye.y + Math.sin(s) * R,
+            area.y + nodeR + 16,
+            area.y + area.h - nodeR - 28
+          );
+          if (n.x === 0 && n.y === 0) {
+            n.x = n.hx;
+            n.y = n.hy;
+          } else {
+            n.x = clamp(n.x, nodeR + 10, W - nodeR - 10);
+            n.y = clamp(n.y, area.y + nodeR, area.y + area.h - nodeR);
+          }
+        }
+
+        bgCanvas = buildPaperBackground(W, H, DPR);
+      };
+
+      const triggerStaggeredEntrance = () => {
+        nodes.forEach((n, idx) => {
+          const dx = n.hx - eye.x;
+          const dy = n.hy - eye.y;
+          const d = Math.hypot(dx, dy) || 1;
+          n.enterFromX = n.hx + (dx / d) * 145;
+          n.enterFromY = n.hy + (dy / d) * 145;
+          n.enterDelay = idx * 0.085;
+          n.enterT = -n.enterDelay;
+          n.enterDone = false;
+          n.x = n.enterFromX;
+          n.y = n.enterFromY;
+        });
+      };
+
+      const updateHud = (dt: number, forceEmit = false) => {
+        const isLab = propsRef.current.labMode;
+        const keys = Object.keys(activePairs);
+        const bondCount = keys.filter((k) => S.bonds[k]).length;
+        const linkCount = keys.filter((k) => S.eyeLinks[k]).length;
+
+        let target = 0;
+        if (isLab) {
+          target = (S.labDiscovered.size / LAB_PAIRINGS.length) * 99.8;
+        } else {
+          target = (bondCount + linkCount) * 24.95;
+          if (bondCount < keys.length) {
+            for (const k of keys) {
+              if (!S.bonds[k]) {
+                const p = activePairs[k];
+                const a = findNode(p.a);
+                const b = findNode(p.b);
+                if (a && b) target += Math.max(a.prox, b.prox) * 9;
+              }
+            }
+          }
+          if (S.complete) target = 99.8;
+        }
+
+        target = Math.min(target, 99.8);
+        S.simShown += (target - S.simShown) * (1 - Math.exp(-4.5 * dt));
+        if (Math.abs(target - S.simShown) < 0.05) S.simShown = target;
+
+        const roundedConv = Math.round(S.simShown * 10) / 10;
+        const totalPairs = isLab ? LAB_PAIRINGS.length : keys.length;
+        const shownLinks = isLab ? S.labDiscovered.size : linkCount;
+
+        if (
+          forceEmit ||
+          !lastHud ||
+          lastHud.convergence !== roundedConv ||
+          lastHud.bondCount !== bondCount ||
+          lastHud.linkCount !== shownLinks ||
+          lastHud.totalPairs !== totalPairs ||
+          lastHud.isLab !== isLab
+        ) {
+          lastHud = {
+            bondCount,
+            linkCount: shownLinks,
+            totalPairs,
+            convergence: roundedConv,
+            isLab,
+          };
+          propsRef.current.onHudSnapshot(lastHud);
+        }
+
+        if (S.complete && S.climaxT !== null) {
+          const tau = S.time - S.climaxT;
+          if (tau > 1.4 && !S.climaxMargHidden) {
+            S.climaxMargHidden = true;
+            propsRef.current.onHideMarginalia();
+          }
+        }
+      };
+
+      const initLevelState = (animateEntrance = true) => {
+        const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+        pointers.clear();
+        propsRef.current.onHideMarginalia();
+        S.bonds = {};
+        S.eyeLinks = {};
+        S.bondAt = {};
+        S.bondPop = {};
+        S.complete = false;
+        S.climaxT = null;
+        S.simShown = 0;
+        S.waveOutDone = false;
+        S.rigFaded = false;
+        S.climaxMargHidden = false;
+        S.mandalas = [];
+        S.sunbursts = [];
+        S.inkBlots = [];
+        S.anomalyCooldown = 0;
+        S.anomShake = 0;
+        S.stageShake = 0;
+        S.hintTimer = 0;
+        S.labDiscovered = new Set();
+        S.forcedMood = null;
+        S.moodTimer = 0;
+        propsRef.current.rigRef.current?.setFaded(false);
+
+        if (isLab) {
+          activePairs = {};
+          for (const p of LAB_PAIRINGS) {
+            activePairs[p.key] = { ...p };
+          }
+          nodes = LAB_INGREDIENT_KEYS.map((id, idx) => {
+            const m = CUTOUT_META[id];
+            const ang = LAB_ANGLES[idx];
+            return {
+              id,
+              fig: `Fig. ${idx + 1}`,
+              name: m.name,
+              sub: m.sub,
+              col: INGREDIENT_COLORS[id],
+              pair: 'lab',
+              role: 'lab',
+              homeAng: ang,
+              slotAng: ang,
+              x: 0,
+              y: 0,
+              vx: 0,
+              vy: 0,
+              hx: 0,
+              hy: 0,
+              sx: 0,
+              sy: 0,
+              cx0: 0,
+              cy0: 0,
+              enterFromX: 0,
+              enterFromY: 0,
+              enterDelay: 0,
+              tilt: 0,
+              drag: null,
+              prox: 0,
+              seed: idx * 1.13,
+              enterT: 1,
+              enterDone: true,
+            };
+          });
+          propsRef.current.onMarginalia({
+            tag: 'Lab Libre · 8 Ingredientes',
+            stampText: 'Alquimia Libre',
+            stampTone: 'neutral',
+            quote:
+              '«Mezcla libremente cualquiera de los ingredientes vegetales del códice.»',
+            sub: 'Descubre las 4 sinergias maestras de NotCo o observa qué rechaza Giuseppe.',
+            durationMs: 5500,
+          });
+        } else {
+          const prod = PRODUCTS[prodKey];
+          activePairs = {};
+          for (const k of Object.keys(prod.pairs)) {
+            activePairs[k] = { key: k, ...prod.pairs[k] };
+          }
+          nodes = prod.nodes.map((cfg, idx) => {
+            const m = CUTOUT_META[cfg.id];
+            return {
+              ...cfg,
+              name: m.name,
+              sub: m.sub,
+              col: INGREDIENT_COLORS[cfg.id],
+              x: 0,
+              y: 0,
+              vx: 0,
+              vy: 0,
+              hx: 0,
+              hy: 0,
+              sx: 0,
+              sy: 0,
+              cx0: 0,
+              cy0: 0,
+              enterFromX: 0,
+              enterFromY: 0,
+              enterDelay: 0,
+              tilt: 0,
+              drag: null,
+              prox: 0,
+              seed: idx * 1.37,
+              enterT: 1,
+              enterDone: true,
+            };
+          });
+        }
+
+        S.lastDragActivityT = S.time;
+        layoutPositions();
+        for (const n of nodes) {
+          n.x = n.hx;
+          n.y = n.hy;
+        }
+        S.idleLook.x = eye.x + 80;
+        S.idleLook.y = eye.y;
+        if (animateEntrance) triggerStaggeredEntrance();
+        updateHud(0.016, true);
+      };
+
+      const bond = (key: string) => {
+        if (S.bonds[key]) return;
+        const p = activePairs[key];
+        if (!p) return;
+        S.bonds[key] = true;
+        S.bondAt[key] = S.time;
+        S.bondPop[key] = 0;
+        S.hintTimer = 0;
+        S.lastDragActivityT = S.time;
+        organicAudio.bondArpeggio();
+
+        const a = findNode(p.a);
+        const b = findNode(p.b);
+        if (a && b) {
+          S.sunbursts.push({
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            R: 46,
+            life: 0,
+            dur: 1.25,
+          });
+        }
+        S.forcedMood = 'bonded';
+        S.moodTimer = 1.6;
+        propsRef.current.rigRef.current?.triggerBond(false);
+        propsRef.current.onMarginalia({
+          tag: `Sinergia Verificada · ${p.resLabel}`,
+          stampText: 'Verificado',
+          stampTone: 'green',
+          quote: p.quote,
+          sub: `${p.sub} Lleva ahora la pareja hacia Giuseppe.`,
+          durationMs: 5500,
+        });
+      };
+
+      const startClimax = () => {
+        const prod = PRODUCTS[propsRef.current.currentProd];
+        S.complete = true;
+        S.climaxT = S.time;
+        for (const n of nodes) {
+          n.cx0 = n.x;
+          n.cy0 = n.y;
+          n.drag = null;
+        }
+        pointers.clear();
+        organicAudio.updateShimmer(0, false);
+        organicAudio.climaxChord();
+        S.mandalas.push({
+          x: eye.x,
+          y: eye.y,
+          R: eye.r * 1.45,
+          life: 0,
+          dur: 4.2,
+          accent: prod.accent,
+        });
+        S.forcedMood = 'synthesis';
+        S.moodTimer = 4.2;
+        propsRef.current.rigRef.current?.triggerBond(true);
+        propsRef.current.onMarginalia({
+          tag: `Síntesis Lograda · Lámina ${prod.num}`,
+          stampText: 'Archivada',
+          stampTone: 'green',
+          quote: `«${prod.sku} sintetizado al 99.8% con pura lógica botánica.»`,
+          sub: 'Lámina registrada en tu Recetario.',
+          durationMs: 3200,
+        });
+      };
+
+      const linkEye = (key: string) => {
+        if (S.eyeLinks[key]) return;
+        const p = activePairs[key];
+        if (!p) return;
+        const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+
+        S.bonds[key] = true;
+        S.eyeLinks[key] = true;
+        S.hintTimer = 0;
+        S.lastDragActivityT = S.time;
+        for (const n of nodes) {
+          const belongs = isLab ? n.id === p.a || n.id === p.b : n.pair === key;
+          if (belongs && n.drag !== null) {
+            pointers.delete(n.drag);
+            n.drag = null;
+          }
+        }
+
+        organicAudio.eyeSynthesis();
+        organicAudio.happyChime();
+        const accent = isLab ? '#00BFA6' : PRODUCTS[prodKey].accent;
+        S.mandalas.push({
+          x: eye.x,
+          y: eye.y,
+          R: eye.r * 1.18,
+          life: 0,
+          dur: 2.8,
+          accent,
+        });
+        S.forcedMood = 'synthesis';
+        S.moodTimer = 2.6;
+        propsRef.current.rigRef.current?.triggerBond(true);
+
+        if (isLab) {
+          S.labDiscovered.add(key);
+          propsRef.current.onMarginalia({
+            tag: `Sinergia ${S.labDiscovered.size} · Lab Libre`,
+            stampText: 'Integrada',
+            stampTone: 'green',
+            quote: p.quote,
+            sub: `Descubiertas ${S.labDiscovered.size} de ${LAB_PAIRINGS.length} sinergias maestras.`,
+            durationMs: 5500,
+          });
+          return;
+        }
+
+        const keys = Object.keys(activePairs);
+        if (keys.every((k) => S.eyeLinks[k])) {
+          startClimax();
+        } else {
+          propsRef.current.onMarginalia({
+            tag: `Integrada al Núcleo · ${p.title}`,
+            stampText: 'Integrado',
+            stampTone: 'green',
+            quote:
+              '«Primera pareja integrada en Giuseppe. Busca ahora el segundo eje.»',
+            sub: 'Cada pareja aporta una propiedad esencial a la fórmula.',
+            durationMs: 5500,
+          });
+        }
+      };
+
+      const triggerAnomaly = (a: SimNode, b: SimNode) => {
+        const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (a.drag !== null) {
+          pointers.delete(a.drag);
+          a.drag = null;
+        }
+        if (b.drag !== null) {
+          pointers.delete(b.drag);
+          b.drag = null;
+        }
+        S.anomalyCooldown = 0.65;
+        S.anomShake = 1;
+        S.stageShake = 1;
+        S.lastDragActivityT = S.time;
+        a.vx = (dx / d) * 520;
+        a.vy = (dy / d) * 520;
+        b.vx = -(dx / d) * 340;
+        b.vy = -(dy / d) * 340;
+        S.inkBlots.push({
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+          R: 24,
+          life: 0,
+          dur: 1.25,
+          seed: S.time,
+        });
+        S.forcedMood = 'anomaly';
+        S.moodTimer = 0.95;
+        propsRef.current.rigRef.current?.triggerAnomaly();
+        organicAudio.mismatchWoodblock();
+
+        const quote =
+          !isLab && (a.role === 'distractor' || b.role === 'distractor')
+            ? PRODUCTS[prodKey].distractorQuote
+            : `«${a.name} y ${b.name} no convergen en este eje molecular.»`;
+        propsRef.current.onMarginalia({
+          tag: 'Anomalía',
+          stampText: 'No Compatible',
+          stampTone: 'red',
+          quote,
+          sub: 'Prueba otra pareja entre los ingredientes del estudio.',
+          durationMs: 5500,
+        });
+      };
+
+      const triggerHint = () => {
+        organicAudio.init();
+        S.hintTimer = 4.0;
+        if (propsRef.current.labMode) {
+          const next = LAB_PAIRINGS.find((p) => !S.bonds[p.key]);
+          if (next) {
+            propsRef.current.onMarginalia({
+              tag: 'Pista · Lab Libre',
+              stampText: 'Guía',
+              stampTone: 'neutral',
+              quote: `«Prueba acercar ${CUTOUT_META[next.a].name} con ${CUTOUT_META[next.b].name}.»`,
+              sub: 'Una línea dorada marca la combinación en el lienzo.',
+              durationMs: 4200,
+            });
+          } else {
+            propsRef.current.onMarginalia({
+              tag: 'Pista · Lab Libre',
+              stampText: 'Completa',
+              stampTone: 'green',
+              quote: '«Ya descubriste todas las sinergias del laboratorio.»',
+              sub: 'Puedes reiniciar o explorar otra lámina.',
+              durationMs: 3600,
+            });
+          }
+          return;
+        }
+
+        const keys = Object.keys(activePairs);
+        for (const k of keys) {
+          const p = activePairs[k];
+          if (!S.bonds[k]) {
+            propsRef.current.onMarginalia({
+              tag: `Pista · ${p.resLabel}`,
+              stampText: 'Guía',
+              stampTone: 'neutral',
+              quote: `«Acerca ${CUTOUT_META[p.a].name} con ${CUTOUT_META[p.b].name}.»`,
+              sub: 'Sigue la línea punteada dorada sobre el papel.',
+              durationMs: 4200,
+            });
+            return;
+          }
+          if (!S.eyeLinks[k]) {
+            propsRef.current.onMarginalia({
+              tag: 'Pista · Núcleo',
+              stampText: 'Guía',
+              stampTone: 'neutral',
+              quote: `«Arrastra la pareja ${p.title} hacia el ojo de Giuseppe.»`,
+              sub: 'Intégrala en el centro para avanzar en la síntesis.',
+              durationMs: 4200,
+            });
+            return;
+          }
+        }
+      };
+
+      const stepEntrance = (dt: number) => {
+        for (const n of nodes) {
+          if (n.enterDone) continue;
+          n.enterT += dt;
+          if (n.enterT <= 0) {
+            n.x = n.enterFromX;
+            n.y = n.enterFromY;
+            continue;
+          }
+          const p = Math.min(1, n.enterT / 0.62);
+          const e = easeOutBack(p);
+          n.x = lerp(n.enterFromX, n.hx, e);
+          n.y = lerp(n.enterFromY, n.hy, e);
+          if (p >= 1) {
+            n.enterDone = true;
+            n.x = n.hx;
+            n.y = n.hy;
+          }
+        }
+      };
+
+      const physics = (dt: number) => {
+        if (S.complete) return;
+        const isLab = propsRef.current.labMode;
+
+        S.anomalyCooldown = Math.max(0, S.anomalyCooldown - dt);
+        S.anomShake = Math.max(0, S.anomShake - dt * 3.0);
+        S.stageShake = Math.max(0, S.stageShake - dt * 4.5);
+        S.hintTimer = Math.max(0, S.hintTimer - dt);
+
+        for (const n of nodes) {
+          if (!n.enterDone) continue;
+          n.prox = 0;
+          if (n.drag !== null) {
+            const p = pointers.get(n.drag);
+            if (p) {
+              const k = Math.min(1, dt * 24);
+              const nx = lerp(n.x, p.x, k);
+              const ny = lerp(n.y, p.y, k);
+              n.vx = (nx - n.x) / Math.max(dt, 1e-3);
+              n.vy = (ny - n.y) / Math.max(dt, 1e-3);
+              n.x = nx;
+              n.y = ny;
+              n.tilt = clamp(n.vx * 0.00035, -0.16, 0.16);
+            }
+            continue;
+          }
+          n.tilt *= Math.exp(-8 * dt);
+
+          let fx = 0;
+          let fy = 0;
+          if (isLab) {
+            const myPairKey = LAB_PAIRINGS.find(
+              (p) => (p.a === n.id || p.b === n.id) && S.bonds[p.key]
+            )?.key;
+            if (myPairKey && S.eyeLinks[myPairKey]) {
+              fx += (n.sx - n.x) * 36;
+              fy += (n.sy - n.y) * 36;
+            } else if (myPairKey) {
+              const p = activePairs[myPairKey];
+              const m = findNode(p.a === n.id ? p.b : p.a);
+              if (m) {
+                const dx = m.x - n.x;
+                const dy = m.y - n.y;
+                const d = Math.hypot(dx, dy) || 1;
+                fx += (dx / d) * (d - nodeR * 3.5) * 60;
+                fy += (dy / d) * (d - nodeR * 3.5) * 60;
+              }
+            } else {
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5;
+              fx += (tx - n.x) * 8;
+              fy += (ty - n.y) * 8;
+            }
+          } else {
+            const key = n.pair;
+            const bonded = S.bonds[key];
+            const linked = S.eyeLinks[key];
+            const m = partnerOf(n);
+
+            if (linked) {
+              fx += (n.sx - n.x) * 50;
+              fy += (n.sy - n.y) * 50;
+            } else if (bonded && m) {
+              const dx = m.x - n.x;
+              const dy = m.y - n.y;
+              const d = Math.hypot(dx, dy) || 1;
+              const rest = nodeR * 3.5;
+              fx += (dx / d) * (d - rest) * 64;
+              fy += (dy / d) * (d - rest) * 64;
+            } else if (m) {
+              const dx = m.x - n.x;
+              const dy = m.y - n.y;
+              const d = Math.hypot(dx, dy) || 1;
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5.5;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5.5;
+              const homeK = d < magnetR ? 0 : m.drag !== null ? 2.5 : 9;
+              fx += (tx - n.x) * homeK;
+              fy += (ty - n.y) * homeK;
+              if (d < magnetR) {
+                const p = 1 - d / magnetR;
+                n.prox = p;
+                const f = 1200 * p * p + 110;
+                fx += (dx / d) * f;
+                fy += (dy / d) * f;
+              }
+            } else {
+              const tx = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5;
+              const ty = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5;
+              fx += (tx - n.x) * 9;
+              fy += (ty - n.y) * 9;
+            }
+          }
+
+          for (const o of nodes) {
+            if (o === n || !o.enterDone) continue;
+            const sx = n.x - o.x;
+            const sy = n.y - o.y;
+            const sd = Math.hypot(sx, sy) || 1;
+            const pairLinked =
+              (!isLab && o.pair === n.pair && S.bonds[n.pair]) ||
+              (isLab &&
+                LAB_PAIRINGS.some(
+                  (p) =>
+                    S.bonds[p.key] &&
+                    ((p.a === n.id && p.b === o.id) ||
+                      (p.b === n.id && p.a === o.id))
+                ));
+            const min = pairLinked ? nodeR * 3.05 : nodeR * 2.25;
+            if (sd < min) {
+              const f = (min - sd) * 58;
+              fx += (sx / sd) * f;
+              fy += (sy / sd) * f;
+            }
+          }
+
+          const ex = n.x - eye.x;
+          const ey = n.y - eye.y;
+          const de = Math.hypot(ex, ey) || 1;
+          const minEye = eye.r + nodeR * 1.12;
+          if (de < minEye && (isLab || !S.bonds[n.pair])) {
+            const f = (minEye - de) * 78;
+            fx += (ex / de) * f;
+            fy += (ey / de) * f;
+          }
+
+          n.vx += fx * dt;
+          n.vy += fy * dt;
+          const damp = Math.exp(-6.5 * dt);
+          n.vx *= damp;
+          n.vy *= damp;
+          n.x = clamp(n.x + n.vx * dt, nodeR + 10, area.w - nodeR - 10);
+          n.y = clamp(
+            n.y + n.vy * dt,
+            area.y + nodeR * 0.65,
+            area.y + area.h - nodeR * 0.65
+          );
+        }
+
+        for (const n of nodes) {
+          if (n.drag === null) continue;
+          if (isLab) {
+            let bestP = 0;
+            for (const p of LAB_PAIRINGS) {
+              if (S.bonds[p.key] || (p.a !== n.id && p.b !== n.id)) continue;
+              const m = findNode(p.a === n.id ? p.b : p.a);
+              if (!m) continue;
+              const d = Math.hypot(m.x - n.x, m.y - n.y);
+              bestP = Math.max(bestP, 1 - d / magnetR);
+            }
+            n.prox = clamp(bestP, 0, 1);
+          } else {
+            const m = partnerOf(n);
+            if (m && !S.bonds[n.pair]) {
+              const d = Math.hypot(m.x - n.x, m.y - n.y);
+              n.prox = Math.max(0.1, 1 - d / magnetR);
+              m.prox = Math.max(m.prox, n.prox);
+            } else if (S.bonds[n.pair] && !S.eyeLinks[n.pair]) {
+              const p = activePairs[n.pair];
+              const a = findNode(p.a);
+              const b = findNode(p.b);
+              if (a && b) {
+                const de = Math.hypot(
+                  (a.x + b.x) / 2 - eye.x,
+                  (a.y + b.y) / 2 - eye.y
+                );
+                n.prox = Math.max(0.32, 1 - de / magnetR);
+              }
+            }
+          }
+        }
+
+        if (S.anomalyCooldown <= 0) {
+          for (const n of nodes) {
+            if (n.drag === null) continue;
+            for (const o of nodes) {
+              if (o === n || !o.enterDone) continue;
+              if (isLab) {
+                const isAnyValid = LAB_PAIRINGS.some(
+                  (p) =>
+                    (p.a === n.id && p.b === o.id) ||
+                    (p.b === n.id && p.a === o.id)
+                );
+                if (isAnyValid) continue;
+              } else {
+                if (o.pair === n.pair || S.eyeLinks[o.pair]) continue;
+              }
+              if (Math.hypot(n.x - o.x, n.y - o.y) < nodeR * 2.05) {
+                triggerAnomaly(n, o);
+                break;
+              }
+            }
+            if (S.anomalyCooldown > 0) break;
+          }
+        }
+
+        for (const k of Object.keys(activePairs)) {
+          if (S.bonds[k]) {
+            S.bondPop[k] = Math.min(1, (S.bondPop[k] || 0) + dt * 3.5);
+          }
+          const p = activePairs[k];
+          const a = findNode(p.a);
+          const b = findNode(p.b);
+          if (!a || !b || !a.enterDone || !b.enterDone) continue;
+          if (!S.bonds[k]) {
+            if (Math.hypot(a.x - b.x, a.y - b.y) < nodeR * 2.75) bond(k);
+          } else if (!S.eyeLinks[k]) {
+            const da = Math.hypot(a.x - eye.x, a.y - eye.y);
+            const db = Math.hypot(b.x - eye.x, b.y - eye.y);
+            const mx = (a.x + b.x) / 2;
+            const my = (a.y + b.y) / 2;
+            const dm = Math.hypot(mx - eye.x, my - eye.y);
+            if (
+              S.time - S.bondAt[k] > 0.65 &&
+              (Math.min(da, db) < eye.r + nodeR * 1.85 ||
+                dm < eye.r + nodeR * 1.55)
+            ) {
+              linkEye(k);
+            }
+          }
+        }
+      };
+
+      const pickHintTarget = (): HintArcTarget | null => {
+        for (const k of Object.keys(activePairs)) {
+          const p = activePairs[k];
+          const A = findNode(p.a);
+          const B = findNode(p.b);
+          if (!A || !B) continue;
+          if (!S.bonds[k] || !S.eyeLinks[k]) {
+            return {
+              ax: A.x,
+              ay: A.y,
+              bx: B.x,
+              by: B.y,
+              colA: A.col,
+              colB: B.col,
+              bonded: Boolean(S.bonds[k]),
+              linked: Boolean(S.eyeLinks[k]),
+            };
+          }
+        }
+        return null;
+      };
+
+      const render = (dt: number) => {
+        const { currentProd: prodKey, labMode: isLab } = propsRef.current;
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        if (bgCanvas) {
+          ctx.drawImage(bgCanvas, 0, 0, W, H);
+        } else {
+          ctx.fillStyle = '#F4F1EA';
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        ctx.save();
+        if (S.stageShake > 0) {
+          ctx.translate(
+            Math.sin(S.time * 55) * 2.4 * S.stageShake,
+            Math.cos(S.time * 48) * 2.0 * S.stageShake
+          );
+        }
+
+        const tau = S.complete && S.climaxT !== null ? S.time - S.climaxT : 0;
+        const imp = S.complete ? easeInCubic(clamp(tau / 1.15, 0, 1)) : 0;
+        const accent = isLab ? '#00BFA6' : PRODUCTS[prodKey].accent;
+
+        if (S.complete) {
+          for (const n of nodes) {
+            const rx = n.cx0 - eye.x;
+            const ry = n.cy0 - eye.y;
+            const ang = imp * Math.PI * 1.3;
+            const k = 1 - imp;
+            n.x = eye.x + (rx * Math.cos(ang) - ry * Math.sin(ang)) * k;
+            n.y = eye.y + (rx * Math.sin(ang) + ry * Math.cos(ang)) * k;
+          }
+        }
+
+        const prog = clamp(S.simShown / 99.8, 0, 1);
+        if (prog > 0.01) {
+          ctx.save();
+          ctx.strokeStyle = '#C59B43';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(
+            eye.x,
+            eye.y,
+            eye.r * 1.46,
+            -Math.PI / 2,
+            -Math.PI / 2 + prog * Math.PI * 2
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (
+          !S.complete &&
+          Object.keys(activePairs).some((k) => S.bonds[k] && !S.eyeLinks[k])
+        ) {
+          const bPhase = (S.time * 0.68) % 1;
+          ctx.save();
+          ctx.strokeStyle = `rgba(197,155,67,${((1 - bPhase) * 0.48).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(eye.x, eye.y, eye.r * (1.28 + bPhase * 0.72), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = S.mandalas.length - 1; i >= 0; i--) {
+          const m = S.mandalas[i];
+          m.life += dt;
+          if (m.life >= m.dur) {
+            S.mandalas.splice(i, 1);
+            continue;
+          }
+          const fade = m.life > m.dur - 0.6 ? (m.dur - m.life) / 0.6 : 1;
+          ctx.save();
+          ctx.globalAlpha = fade;
+          drawMandala(
+            ctx,
+            m.x,
+            m.y,
+            m.R,
+            m.accent || accent,
+            Math.min(1, m.life / 0.45),
+            S.time
+          );
+          ctx.restore();
+        }
+
+        for (let i = S.inkBlots.length - 1; i >= 0; i--) {
+          const b = S.inkBlots[i];
+          b.life += dt;
+          if (b.life >= b.dur) {
+            S.inkBlots.splice(i, 1);
+            continue;
+          }
+          const fade = b.life > b.dur - 0.45 ? (b.dur - b.life) / 0.45 : 1;
+          ctx.save();
+          ctx.globalAlpha = fade;
+          drawInkBlot(
+            ctx,
+            b.x,
+            b.y,
+            b.R,
+            Math.min(1, b.life / 0.2),
+            b.seed ?? 1
+          );
+          ctx.restore();
+        }
+
+        if (!S.complete || imp < 1) {
+          if (!S.complete && S.hintTimer > 0) {
+            drawHintArc(
+              ctx,
+              pickHintTarget(),
+              eye.x,
+              eye.y,
+              accent,
+              S.hintTimer,
+              S.time
+            );
+          }
+          for (const k of Object.keys(activePairs)) {
+            const p = activePairs[k];
+            const a = findNode(p.a);
+            const b = findNode(p.b);
+            if (!a || !b || !a.enterDone || !b.enterDone) continue;
+            if (!S.bonds[k]) {
+              if (!isLab) {
+                const pr = Math.max(a.prox, b.prox);
+                if (pr > 0.14) {
+                  drawCalligraphicLink(
+                    ctx,
+                    a.x,
+                    a.y,
+                    b.x,
+                    b.y,
+                    a.col,
+                    b.col,
+                    pr * 0.92,
+                    a.seed,
+                    S.time,
+                    pr <= 0.35
+                  );
+                }
+              }
+            } else {
+              drawCalligraphicLink(
+                ctx,
+                a.x,
+                a.y,
+                b.x,
+                b.y,
+                a.col,
+                b.col,
+                1 - imp,
+                a.seed,
+                S.time,
+                false
+              );
+              if (!S.eyeLinks[k]) {
+                drawCalligraphicLink(
+                  ctx,
+                  (a.x + b.x) / 2,
+                  (a.y + b.y) / 2,
+                  eye.x,
+                  eye.y,
+                  '#C59B43',
+                  accent,
+                  0.72,
+                  a.seed + 2.1,
+                  S.time,
+                  true
+                );
+              }
+            }
+            if (S.eyeLinks[k]) {
+              drawCalligraphicLink(
+                ctx,
+                a.x,
+                a.y,
+                eye.x,
+                eye.y,
+                a.col,
+                accent,
+                (1 - imp) * 0.94,
+                b.seed,
+                S.time,
+                false
+              );
+              drawCalligraphicLink(
+                ctx,
+                b.x,
+                b.y,
+                eye.x,
+                eye.y,
+                b.col,
+                accent,
+                (1 - imp) * 0.94,
+                a.seed + 1,
+                S.time,
+                false
+              );
+            }
+          }
+        }
+
+        for (let i = S.sunbursts.length - 1; i >= 0; i--) {
+          const s = S.sunbursts[i];
+          s.life += dt;
+          if (s.life >= s.dur) {
+            S.sunbursts.splice(i, 1);
+            continue;
+          }
+          const fade = s.life > s.dur - 0.45 ? (s.dur - s.life) / 0.45 : 1;
+          ctx.save();
+          ctx.globalAlpha = fade;
+          drawSunburst(
+            ctx,
+            s.x,
+            s.y,
+            s.R,
+            Math.min(1, s.life / 0.25),
+            S.time
+          );
+          ctx.restore();
+        }
+
+        if (!S.complete || imp < 0.85) {
+          for (const k of Object.keys(activePairs)) {
+            if (!S.bonds[k]) continue;
+            const p = activePairs[k];
+            const a = findNode(p.a);
+            const b = findNode(p.b);
+            if (!a || !b) continue;
+            const { cx, cy } = linkControlPt(a.x, a.y, b.x, b.y, a.seed, S.time);
+            const [mx, my] = quadPt(a.x, a.y, cx, cy, b.x, b.y, 0.5);
+            const pT = S.bondPop[k] ?? 1;
+            const pop =
+              (pT < 1 ? 1 + 0.35 * Math.sin(pT * Math.PI) : 1) * (1 - imp * 0.9);
+            drawWaxSeal(ctx, mx, my, 15, pop);
+          }
+        }
+
+        if (!S.complete && !isLab) {
+          for (const k of Object.keys(activePairs)) {
+            if (S.bonds[k]) continue;
+            const p = activePairs[k];
+            const a = findNode(p.a);
+            const b = findNode(p.b);
+            if (!a || !b) continue;
+            const pr = Math.max(a.prox, b.prox);
+            if (pr > 0.22) {
+              const mx = (a.x + b.x) / 2;
+              const my = (a.y + b.y) / 2 - 26;
+              const txt = `${p.resLabel} · ${Math.round(pr * 100)}%`;
+              ctx.save();
+              ctx.font = 'italic 600 13.5px "Fraunces", Georgia, serif';
+              const tw = ctx.measureText(txt).width + 20;
+              ctx.fillStyle = '#FAF8F3';
+              ctx.strokeStyle = '#141210';
+              ctx.lineWidth = 1;
+              ctx.fillRect(mx - tw / 2, my - 11.5, tw, 23);
+              ctx.strokeRect(mx - tw / 2, my - 11.5, tw, 23);
+              ctx.fillStyle = '#C59B43';
+              ctx.fillRect(mx - tw / 2, my + 8.5, tw * pr, 3);
+              ctx.fillStyle = '#141210';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(txt, mx, my - 1);
+              ctx.restore();
+            }
+          }
+        }
+
+        if (!S.complete || imp < 1) {
+          for (const n of nodes) {
+            if (n.drag === null) {
+              drawBotanicalNode(ctx, n, {
+                nodeR,
+                alpha: 1 - imp * 0.75,
+                scale: 1 - imp * 0.7,
+                time: S.time,
+                anomShake: S.anomShake,
+                bonded: isNodeBonded(n, isLab),
+                linked: !isLab && Boolean(S.eyeLinks[n.pair]),
+                complete: S.complete,
+                img: cutouts[n.id],
+              });
+            }
+          }
+          for (const n of nodes) {
+            if (n.drag !== null) {
+              drawBotanicalNode(ctx, n, {
+                nodeR,
+                alpha: 1,
+                scale: 1,
+                time: S.time,
+                anomShake: S.anomShake,
+                bonded: isNodeBonded(n, isLab),
+                linked: !isLab && Boolean(S.eyeLinks[n.pair]),
+                complete: S.complete,
+                img: cutouts[n.id],
+              });
+            }
+          }
+        }
+
+        ctx.restore();
+
+        if (S.complete) {
+          const p = drawSynthesisWave(ctx, W, H, accent, tau, S.time);
+          if (p > 0.35 && !S.rigFaded) {
+            S.rigFaded = true;
+            propsRef.current.rigRef.current?.setFaded(true);
+          }
+          if (p >= 1 && !S.waveOutDone) {
+            S.waveOutDone = true;
+            propsRef.current.onSynthesisReady(prodKey);
+          }
+        }
+      };
+
+      let last = performance.now();
+      const frame = (now: number) => {
+        if (disposed) return;
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+        last = now;
+        S.time += dt;
+
+        if (S.moodTimer > 0) {
+          S.moodTimer -= dt;
+          if (S.moodTimer <= 0) S.forcedMood = null;
+        }
+
+        const { started: isStarted, labMode: isLab } = propsRef.current;
+
+        if (isStarted) {
+          stepEntrance(dt);
+          physics(dt);
+        } else {
+          for (const n of nodes) {
+            n.x = n.hx + Math.sin(S.time * 0.6 + n.seed) * 5.5;
+            n.y = n.hy + Math.cos(S.time * 0.5 + n.seed) * 5.5;
+          }
+        }
+
+        const draggedNode = nodes.find((n) => n.drag !== null);
+        const maxProx = draggedNode ? draggedNode.prox : 0;
+        organicAudio.updateShimmer(maxProx, Boolean(draggedNode) && !S.complete);
+
+        if (
+          isStarted &&
+          !S.complete &&
+          !isLab &&
+          !draggedNode &&
+          S.time - S.lastDragActivityT >= 10.0 &&
+          S.hintTimer <= 0
+        ) {
+          S.hintTimer = 2.8;
+          S.lastDragActivityT = S.time - 3.5;
+        }
+
+        let anticipatingAnomaly = false;
+        if (draggedNode) {
+          for (const o of nodes) {
+            if (o === draggedNode || !o.enterDone) continue;
+            const isCompatible = isLab
+              ? LAB_PAIRINGS.some(
+                  (p) =>
+                    (p.a === draggedNode.id && p.b === o.id) ||
+                    (p.b === draggedNode.id && p.a === o.id)
+                )
+              : o.pair === draggedNode.pair && !S.eyeLinks[o.pair];
+            if (
+              !isCompatible &&
+              Math.hypot(draggedNode.x - o.x, draggedNode.y - o.y) < nodeR * 3.2
+            ) {
+              anticipatingAnomaly = true;
+              break;
+            }
+          }
+        }
+
+        const cursorIdle =
+          !draggedNode && (S.time - S.lastCursorMoveT >= 5.0 || !hoverPtr.active);
+        if (cursorIdle && S.time >= S.idleNextSwitchT) {
+          S.idleNextSwitchT = S.time + 2.2 + Math.random() * 1.3;
+          const pool = nodes.filter((n) => n.enterDone);
+          if (pool.length && Math.random() < 0.72) {
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            S.idleLook.x = pick.x + (Math.random() - 0.5) * 16;
+            S.idleLook.y = pick.y + (Math.random() - 0.5) * 12;
+          } else {
+            const a = Math.random() * Math.PI * 2;
+            S.idleLook.x = eye.x + Math.cos(a) * Math.min(W * 0.25, 160);
+            S.idleLook.y = eye.y + Math.sin(a) * Math.min(H * 0.2, 110);
+          }
+        }
+
+        const lookX = draggedNode
+          ? draggedNode.x
+          : cursorIdle
+          ? S.idleLook.x
+          : hoverPtr.x;
+        const lookY = draggedNode
+          ? draggedNode.y
+          : cursorIdle
+          ? S.idleLook.y
+          : hoverPtr.y;
+        const analyzingDrag = Boolean(draggedNode) && maxProx > 0.22;
+        const mood: EmotionName = S.complete
+          ? 'synthesis'
+          : S.forcedMood ||
+            (anticipatingAnomaly
+              ? 'suspicious'
+              : analyzingDrag
+              ? 'analyzing'
+              : draggedNode || !cursorIdle
+              ? 'curious'
+              : 'idle');
+        if (mood === 'analyzing' && prevMood !== 'analyzing') {
+          organicAudio.shutterClick();
+        }
+        prevMood = mood;
+
+        const pupilBoost =
+          draggedNode && maxProx > 0.55 && !anticipatingAnomaly ? 0.14 : 0;
+        const focusColor = draggedNode ? draggedNode.col : '#E8CE82';
+        propsRef.current.rigRef.current?.update(
+          dt,
+          mood,
+          lookX,
+          lookY,
+          S.time,
+          pupilBoost,
+          focusColor
+        );
+
+        render(dt);
+        updateHud(dt);
+        rafId = requestAnimationFrame(frame);
+      };
+
+      const toLocal = (e: PointerEvent) => {
+        const r = cvs.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      };
+
+      const onWindowPointerMove = (e: PointerEvent) => {
+        const p = toLocal(e);
+        hoverPtr.x = p.x;
+        hoverPtr.y = p.y;
+        hoverPtr.active = true;
+        S.lastCursorMoveT = S.time;
+      };
+
+      const onWindowPointerLeave = () => {
+        hoverPtr.active = false;
+      };
+
+      const onCanvasPointerDown = (e: PointerEvent) => {
+        if (!propsRef.current.started || S.complete) return;
+        organicAudio.init();
+        const p = toLocal(e);
+        hoverPtr.x = p.x;
+        hoverPtr.y = p.y;
+        hoverPtr.active = true;
+        S.lastCursorMoveT = S.time;
+        S.lastDragActivityT = S.time;
+
+        const isLab = propsRef.current.labMode;
+        let best: SimNode | null = null;
+        let bd = Infinity;
+        for (const n of nodes) {
+          if (!n.enterDone || n.drag !== null || isNodeLinked(n, isLab)) {
+            continue;
+          }
+          const d = Math.hypot(n.x - p.x, n.y - p.y);
+          if (d < hitR && d < bd) {
+            bd = d;
+            best = n;
+          }
+        }
+        if (!best) return;
+        e.preventDefault();
+        try {
+          cvs.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore pointer capture errors on synthetic or unsupported events.
+        }
+        pointers.set(e.pointerId, p);
+        best.drag = e.pointerId;
+        organicAudio.pickup();
+      };
+
+      const onCanvasPointerMove = (e: PointerEvent) => {
+        if (!pointers.has(e.pointerId)) return;
+        const p = toLocal(e);
+        pointers.set(e.pointerId, p);
+      };
+
+      const releasePointer = (e: PointerEvent) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        for (const n of nodes) {
+          if (n.drag === e.pointerId) {
+            n.drag = null;
+            n.vx *= 0.4;
+            n.vy *= 0.4;
+          }
+        }
+      };
+
+      const onContextMenu = (e: MouseEvent) => e.preventDefault();
+
+      const onResize = () => {
+        window.clearTimeout(resizeT);
+        resizeT = window.setTimeout(layoutPositions, 80);
+      };
+
+      const onOrientationChange = () => {
+        window.clearTimeout(orientT);
+        orientT = window.setTimeout(layoutPositions, 250);
+      };
+
+      controlsRef.current = {
+        initLevelState,
+        onGameStart: () => {
+          S.lastCursorMoveT = S.time;
+          S.lastDragActivityT = S.time;
+          triggerStaggeredEntrance();
+        },
+        triggerHint,
+      };
+
+      initLevelState(propsRef.current.started);
+
+      window.addEventListener('pointermove', onWindowPointerMove, {
+        passive: true,
+      });
+      window.addEventListener('pointerleave', onWindowPointerLeave);
+      cvs.addEventListener('pointerdown', onCanvasPointerDown, {
+        passive: false,
+      });
+      cvs.addEventListener('pointermove', onCanvasPointerMove);
+      cvs.addEventListener('pointerup', releasePointer);
+      cvs.addEventListener('pointercancel', releasePointer);
+      cvs.addEventListener('lostpointercapture', releasePointer);
+      document.addEventListener('contextmenu', onContextMenu);
+      window.addEventListener('resize', onResize);
+      window.addEventListener('orientationchange', onOrientationChange);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (!disposed) layoutPositions();
+        });
+      }
+
+      rafId = requestAnimationFrame(frame);
+
+      return () => {
+        disposed = true;
+        cancelAnimationFrame(rafId);
+        window.clearTimeout(resizeT);
+        window.clearTimeout(orientT);
+        controlsRef.current = null;
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('pointerleave', onWindowPointerLeave);
+        cvs.removeEventListener('pointerdown', onCanvasPointerDown);
+        cvs.removeEventListener('pointermove', onCanvasPointerMove);
+        cvs.removeEventListener('pointerup', releasePointer);
+        cvs.removeEventListener('pointercancel', releasePointer);
+        cvs.removeEventListener('lostpointercapture', releasePointer);
+        document.removeEventListener('contextmenu', onContextMenu);
+        window.removeEventListener('resize', onResize);
+        window.removeEventListener('orientationchange', onOrientationChange);
+      };
+    }, []);
+
+    useEffect(() => {
+      const prev = prevPropsRef.current;
+      if (!prev) {
+        prevPropsRef.current = { prod: currentProd, lab: labMode, started };
+        return;
+      }
+      const prodOrLabChanged =
+        prev.prod !== currentProd || prev.lab !== labMode;
+      const justStarted = !prev.started && started;
+      prevPropsRef.current = { prod: currentProd, lab: labMode, started };
+
+      if (prodOrLabChanged) {
+        propsRef.current.rigRef.current?.triggerSwitchPulse();
+        controlsRef.current?.initLevelState(true);
+      } else if (justStarted) {
+        controlsRef.current?.onGameStart();
+      }
+    }, [currentProd, labMode, started]);
+
+    return (
+      <canvas
+        ref={canvasRef}
+        id="stage"
+        aria-label="Lienzo alquímico de Giuseppe"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100dvh',
+          display: 'block',
+          touchAction: 'none',
+        }}
+      />
+    );
+  }
+);
+

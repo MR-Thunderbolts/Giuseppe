@@ -1,0 +1,748 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { PRODUCTS } from '../data/catalog';
+import type { EmotionName, ProductKey, RigHandle } from '../types/giuseppe';
+
+interface SpringVar {
+  x: number;
+  v: number;
+}
+
+type RgbTuple = [number, number, number];
+
+interface EmotionParams {
+  cheek: number;
+  pupil: number;
+  ringSpd: number;
+  irisY: number;
+  shutter: number;
+  wob: number;
+  happy: number;
+}
+
+const EMOTIONS: Record<EmotionName, EmotionParams> = {
+  idle: { cheek: 0.04, pupil: 1.0, ringSpd: 1.0, irisY: 1.0, shutter: 0.1, wob: 0, happy: 0.0 },
+  curious: { cheek: 0.0, pupil: 1.18, ringSpd: 1.6, irisY: 1.04, shutter: 0.08, wob: 0, happy: 0.0 },
+  suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.3, wob: 0, happy: 0.0 },
+  analyzing: { cheek: 0.08, pupil: 0.84, ringSpd: 5.4, irisY: 0.95, shutter: 0.56, wob: 0, happy: 0.0 },
+  bonded: { cheek: 0.92, pupil: 1.24, ringSpd: 2.5, irisY: 0.92, shutter: 0.02, wob: 0, happy: 0.65 },
+  synthesis: { cheek: 1.24, pupil: 1.38, ringSpd: 3.8, irisY: 0.94, shutter: 0.0, wob: 0, happy: 1.0 },
+  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.64, wob: 1, happy: 0.0 },
+};
+
+interface RigState {
+  eyeX: number;
+  eyeY: number;
+  gazeX: SpringVar;
+  gazeY: SpringVar;
+  cheek: SpringVar;
+  pupil: SpringVar;
+  irisY: SpringVar;
+  shutter: SpringVar;
+  happy: SpringVar;
+  sx: SpringVar;
+  sy: SpringVar;
+  lidY: SpringVar;
+  lidRot: SpringVar;
+  ringAng: number;
+  blinkT: number;
+  doubleBlink: number;
+  blinkGap: number;
+  nextBlink: number;
+  moodTimer: number;
+  forcedMood: EmotionName | null;
+  nodT: number;
+  shakeT: number;
+  switchPulse: number;
+  introScale: SpringVar;
+  scanAng: number;
+  scanOpacity: number;
+  irisRgb0: RgbTuple;
+  irisRgb1: RgbTuple;
+  glintRgb: RgbTuple;
+}
+
+const clamp = (v: number, a: number, b: number): number =>
+  Math.max(a, Math.min(b, v));
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+const spring = (
+  s: SpringVar,
+  target: number,
+  k = 0.14,
+  d = 0.72
+): number => {
+  s.v = (s.v + (target - s.x) * k) * d;
+  s.x += s.v;
+  return s.x;
+};
+
+const hexToRgb = (hex: string): RgbTuple => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgbCss = (c: RgbTuple): string =>
+  `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+
+export interface GiuseppeRigProps {
+  currentProd: ProductKey;
+  labMode: boolean;
+}
+
+export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
+  function GiuseppeRig({ currentProd, labMode }, ref) {
+    const [ringLoaded, setRingLoaded] = useState(false);
+
+    const propsRef = useRef({ currentProd, labMode });
+    propsRef.current = { currentProd, labMode };
+
+    const svgRef = useRef<SVGSVGElement | null>(null);
+    const ringWrapRef = useRef<SVGGElement | null>(null);
+    const ringRef = useRef<SVGGElement | null>(null);
+    const housingRef = useRef<SVGGElement | null>(null);
+    const frameOilWrapRef = useRef<SVGGElement | null>(null);
+    const blinkGateRef = useRef<SVGGElement | null>(null);
+    const irisRef = useRef<SVGGElement | null>(null);
+    const irisStop0Ref = useRef<SVGStopElement | null>(null);
+    const irisStop1Ref = useRef<SVGStopElement | null>(null);
+    const pupilDotRef = useRef<SVGCircleElement | null>(null);
+    const pupilRef = useRef<SVGGElement | null>(null);
+    const scanTickRef = useRef<SVGGElement | null>(null);
+    const upperLidRef = useRef<SVGGElement | null>(null);
+    const cheekRef = useRef<SVGGElement | null>(null);
+    const glintsRef = useRef<SVGGElement | null>(null);
+    const glintAccentRef = useRef<SVGCircleElement | null>(null);
+    const happyGlintsRef = useRef<SVGGElement | null>(null);
+    const bladeRefs = useRef<(SVGPathElement | null)[]>([]);
+
+    const rigStateRef = useRef<RigState>({
+      eyeX: 0,
+      eyeY: 0,
+      gazeX: { x: 0, v: 0 },
+      gazeY: { x: 0, v: 0 },
+      cheek: { x: 0.04, v: 0 },
+      pupil: { x: 1, v: 0 },
+      irisY: { x: 1, v: 0 },
+      shutter: { x: 0.1, v: 0 },
+      happy: { x: 0, v: 0 },
+      sx: { x: 1, v: 0 },
+      sy: { x: 1, v: 0 },
+      lidY: { x: -28, v: 0 },
+      lidRot: { x: 0, v: 0 },
+      ringAng: 0,
+      blinkT: 0,
+      doubleBlink: 0,
+      blinkGap: 0,
+      nextBlink: 3.8,
+      moodTimer: 0,
+      forcedMood: null,
+      nodT: 0,
+      shakeT: 0,
+      switchPulse: 0,
+      introScale: { x: 1, v: 0 },
+      scanAng: 0,
+      scanOpacity: 0,
+      irisRgb0: hexToRgb('#00BFA6'),
+      irisRgb1: hexToRgb('#38BDF8'),
+      glintRgb: hexToRgb('#E8CE82'),
+    });
+
+    useEffect(() => {
+      rigStateRef.current.forcedMood = null;
+      rigStateRef.current.moodTimer = 0;
+    }, [currentProd, labMode]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        layout(x: number, y: number, rigSz: number) {
+          const s = rigStateRef.current;
+          s.eyeX = x;
+          s.eyeY = y;
+          const svg = svgRef.current;
+          if (!svg) return;
+          svg.style.left = `${x}px`;
+          svg.style.top = `${y}px`;
+          svg.style.width = `${rigSz}px`;
+          svg.style.height = `${rigSz}px`;
+        },
+
+        triggerBond(isSynthesis = false) {
+          const s = rigStateRef.current;
+          if (isSynthesis) {
+            s.forcedMood = 'synthesis';
+            s.moodTimer = 2.6;
+            s.sx.v += 0.18;
+            s.sy.v -= 0.18;
+          } else {
+            s.forcedMood = 'bonded';
+            s.moodTimer = 1.6;
+            s.blinkT = 0.12;
+            s.doubleBlink = 1;
+            s.nodT = 0.52;
+            s.sx.v += 0.14;
+            s.sy.v -= 0.14;
+          }
+        },
+
+        triggerAnomaly() {
+          const s = rigStateRef.current;
+          s.forcedMood = 'anomaly';
+          s.moodTimer = 0.95;
+          s.shakeT = 0.55;
+          s.sy.v -= 0.24;
+          s.sx.v += 0.16;
+        },
+
+        triggerSwitchPulse() {
+          const s = rigStateRef.current;
+          s.switchPulse = 1.0;
+          s.forcedMood = null;
+          s.moodTimer = 0;
+        },
+
+        setFaded(faded: boolean) {
+          svgRef.current?.classList.toggle('faded', faded);
+        },
+
+        update(
+          dt: number,
+          emotion: EmotionName,
+          targetX: number,
+          targetY: number,
+          tNow: number,
+          pupilBoost = 0,
+          focusColor = '#E8CE82'
+        ) {
+          const s = rigStateRef.current;
+          const { currentProd: prod, labMode: isLab } = propsRef.current;
+
+          if (s.moodTimer > 0) {
+            s.moodTimer -= dt;
+            if (s.moodTimer <= 0) s.forcedMood = null;
+          }
+
+          const activeEmotion: EmotionName =
+            emotion === 'synthesis' ? 'synthesis' : (s.forcedMood ?? emotion);
+
+          // Smooth iris RGB morphing
+          const targetA = hexToRgb(isLab ? '#00BFA6' : PRODUCTS[prod].accent);
+          const targetB = hexToRgb(isLab ? '#C59B43' : PRODUCTS[prod].accent2);
+          const targetG = hexToRgb(focusColor);
+          const k = 1 - Math.exp(-5.5 * dt);
+          const kg = 1 - Math.exp(-8.0 * dt);
+          for (let i = 0; i < 3; i++) {
+            s.irisRgb0[i] = lerp(s.irisRgb0[i], targetA[i], k);
+            s.irisRgb1[i] = lerp(s.irisRgb1[i], targetB[i], k);
+            s.glintRgb[i] = lerp(s.glintRgb[i], targetG[i], kg);
+          }
+          irisStop0Ref.current?.setAttribute('stop-color', rgbCss(s.irisRgb0));
+          irisStop1Ref.current?.setAttribute('stop-color', rgbCss(s.irisRgb1));
+          pupilDotRef.current?.setAttribute('fill', rgbCss(s.irisRgb1));
+          glintAccentRef.current?.setAttribute('fill', rgbCss(s.glintRgb));
+
+          const e = EMOTIONS[activeEmotion] || EMOTIONS.idle;
+          const dx = targetX - s.eyeX;
+          const dy = targetY - s.eyeY;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ang = Math.atan2(dy, dx);
+          const minDim = Math.min(
+            window.innerWidth || 1024,
+            window.innerHeight || 768
+          );
+          const reach = Math.min(1, dist / Math.max(110, minDim * 0.26));
+          const rCurve = Math.pow(reach, 0.72);
+
+          if (s.switchPulse > 0) {
+            s.switchPulse = Math.max(0, s.switchPulse - dt * 1.9);
+          }
+
+          const gx = spring(
+            s.gazeX,
+            Math.cos(ang) * 20 * rCurve,
+            0.26,
+            0.68
+          );
+          const gy = spring(
+            s.gazeY,
+            Math.sin(ang) * 13.5 * rCurve,
+            0.26,
+            0.68
+          );
+          const cheek = spring(s.cheek, e.cheek, 0.15, 0.72);
+          const pupil = spring(
+            s.pupil,
+            e.pupil + pupilBoost + s.switchPulse * 0.26,
+            0.16,
+            0.72
+          );
+          const shutTarget =
+            e.shutter +
+            Math.sin(tNow * 1.7) * 0.02 +
+            Math.sin(s.switchPulse * Math.PI) * 0.42;
+          const shut = spring(s.shutter, clamp(shutTarget, 0, 0.85), 0.18, 0.72);
+          const happyAmt = spring(s.happy, e.happy, 0.14, 0.72);
+          const enterSc = spring(s.introScale, 1, 0.14, 0.68);
+
+          // Blink & double-blink cadence
+          s.nextBlink -= dt;
+          if (s.nextBlink <= 0) {
+            s.blinkT = 0.14;
+            s.nextBlink = 3.6 + Math.random() * 2.4;
+          }
+          if (s.blinkT > 0) {
+            s.blinkT = Math.max(0, s.blinkT - dt);
+            if (s.blinkT === 0 && s.doubleBlink > 0) {
+              s.blinkGap = 0.08;
+            }
+          } else if (s.blinkGap > 0) {
+            s.blinkGap = Math.max(0, s.blinkGap - dt);
+            if (s.blinkGap === 0 && s.doubleBlink > 0) {
+              s.doubleBlink--;
+              s.blinkT = 0.12;
+            }
+          }
+          const blinkDip =
+            s.blinkT > 0 ? Math.sin((s.blinkT / 0.14) * Math.PI) : 0;
+          const iy = spring(s.irisY, blinkDip > 0.1 ? 0.06 : e.irisY, 0.26, 0.64);
+
+          s.ringAng += dt * (0.14 * e.ringSpd + s.switchPulse * 3.2);
+          const deg = ((s.ringAng * 180) / Math.PI) % 360;
+          const breath = 1 + Math.sin(tNow * 1.9) * 0.014 + happyAmt * 0.035;
+          const wobAng = e.wob ? Math.sin(tNow * 34) * 7.5 : 0;
+
+          // Radial iris scanner in analyzing mode
+          const isScan = activeEmotion === 'analyzing';
+          s.scanOpacity +=
+            ((isScan ? 0.92 : 0) - s.scanOpacity) * (1 - Math.exp(-10 * dt));
+          s.scanAng = (s.scanAng + dt * 210) % 360;
+          if (scanTickRef.current) {
+            scanTickRef.current.style.opacity = s.scanOpacity.toFixed(3);
+            scanTickRef.current.setAttribute(
+              'transform',
+              `rotate(${s.scanAng.toFixed(1)})`
+            );
+          }
+
+          const happyBounceY =
+            happyAmt > 0.02
+              ? -Math.abs(Math.sin(tNow * 9.5)) * 5.2 * happyAmt
+              : 0;
+          const happyTilt =
+            happyAmt > 0.02 ? Math.sin(tNow * 7.5) * 4.2 * happyAmt : 0;
+
+          // Squash & Stretch physical bounce
+          const sx = spring(s.sx, 1, 0.22, 0.66);
+          const sy = spring(s.sy, 1, 0.22, 0.66);
+
+          // Approval nod & rejection head-shake
+          if (s.nodT > 0) s.nodT = Math.max(0, s.nodT - dt);
+          if (s.shakeT > 0) s.shakeT = Math.max(0, s.shakeT - dt);
+          const nodY =
+            s.nodT > 0
+              ? Math.sin((s.nodT / 0.52) * Math.PI * 4) * 6.5 * (s.nodT / 0.52)
+              : 0;
+          const shakeX =
+            s.shakeT > 0
+              ? Math.sin((s.shakeT / 0.55) * Math.PI * 5) *
+                9.0 *
+                (s.shakeT / 0.55)
+              : 0;
+
+          // Asymmetric upper eyelid (suspicious tilt vs. analyzing focus vs. open)
+          const tgtLidY =
+            activeEmotion === 'suspicious'
+              ? 7
+              : activeEmotion === 'analyzing'
+                ? 1
+                : -28;
+          const tgtLidRot =
+            activeEmotion === 'suspicious' ? (targetX < s.eyeX ? -6.5 : 6.5) : 0;
+          const lidY = spring(s.lidY, tgtLidY, 0.2, 0.7);
+          const lidRot = spring(s.lidRot, tgtLidRot, 0.2, 0.7);
+
+          if (svgRef.current) {
+            svgRef.current.style.transform = `translate(calc(-50% + ${shakeX.toFixed(2)}px), calc(-50% + ${(happyBounceY + nodY).toFixed(2)}px)) rotate(${(wobAng + happyTilt).toFixed(2)}deg) scale(${(enterSc * sx).toFixed(4)}, ${(enterSc * sy).toFixed(4)})`;
+          }
+
+          ringWrapRef.current?.setAttribute(
+            'transform',
+            `translate(${(gx * 0.09).toFixed(2)} ${(gy * 0.09).toFixed(2)})`
+          );
+          ringRef.current?.setAttribute(
+            'transform',
+            `translate(110 110) rotate(${deg.toFixed(2)})`
+          );
+
+          const housingTf = `translate(${(gx * 0.16).toFixed(2)} ${(gy * 0.14).toFixed(2)}) scale(${breath.toFixed(4)})`;
+          housingRef.current?.setAttribute('transform', housingTf);
+          frameOilWrapRef.current?.setAttribute('transform', housingTf);
+
+          if (blinkGateRef.current) {
+            blinkGateRef.current.style.transform = `scaleY(${iy.toFixed(3)})`;
+          }
+
+          irisRef.current?.setAttribute(
+            'transform',
+            `translate(${(110 + gx).toFixed(2)} ${(110 + gy).toFixed(2)})`
+          );
+          pupilRef.current?.setAttribute(
+            'transform',
+            `translate(${(gx * 0.28).toFixed(2)} ${(gy * 0.28).toFixed(2)}) scale(${pupil.toFixed(3)})`
+          );
+          upperLidRef.current?.setAttribute(
+            'transform',
+            `translate(0 ${lidY.toFixed(2)}) rotate(${lidRot.toFixed(2)} 110 44)`
+          );
+          cheekRef.current?.setAttribute(
+            'transform',
+            `translate(0 ${(38 - cheek * 36).toFixed(2)})`
+          );
+          glintsRef.current?.setAttribute(
+            'transform',
+            `translate(${(gx * 0.45).toFixed(2)} ${(gy * 0.45).toFixed(2)})`
+          );
+
+          const starOpacity = clamp(happyAmt * 1.15, 0, 1);
+          const starScale =
+            0.72 + happyAmt * 0.36 + Math.sin(tNow * 8.0) * 0.08 * happyAmt;
+          if (happyGlintsRef.current) {
+            happyGlintsRef.current.style.opacity = starOpacity.toFixed(3);
+            happyGlintsRef.current.setAttribute(
+              'transform',
+              `translate(${(gx * 0.25).toFixed(2)} ${(gy * 0.25).toFixed(2)}) scale(${starScale.toFixed(3)})`
+            );
+          }
+
+          const bladeSwing = 36 - shut * 64;
+          for (let i = 0; i < 8; i++) {
+            bladeRefs.current[i]?.setAttribute(
+              'transform',
+              `rotate(${(i * 45).toFixed(1)}) rotate(${bladeSwing.toFixed(2)} 42 42)`
+            );
+          }
+        },
+      }),
+      []
+    );
+
+    return (
+      <svg
+        ref={svgRef}
+        id="giuseppe-rig"
+        viewBox="0 0 220 220"
+        role="img"
+        aria-label="El Ojo de Giuseppe"
+        style={{ overflow: 'visible' }}
+      >
+        <defs>
+          <clipPath id="g-aperture-clip">
+            <path
+              id="g-aperture-path"
+              d="M46 110 A64 44 0 1 0 174 110 A64 44 0 1 0 46 110 Z"
+            />
+          </clipPath>
+
+          <radialGradient id="g-iris-mask-grad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="66%" stopColor="#ffffff" />
+            <stop offset="85%" stopColor="#9a9a9a" />
+            <stop offset="100%" stopColor="#000000" />
+          </radialGradient>
+
+          <mask id="g-iris-fade-mask">
+            <circle cx="0" cy="0" r="66" fill="url(#g-iris-mask-grad)" />
+          </mask>
+
+          <radialGradient id="g-socket-grad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#0E0D0C" stopOpacity="0" />
+            <stop offset="56%" stopColor="#0E0D0C" stopOpacity="0" />
+            <stop offset="78%" stopColor="#0E0D0C" stopOpacity="0.54" />
+            <stop offset="93%" stopColor="#0A0908" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#080706" stopOpacity="1" />
+          </radialGradient>
+
+          <filter
+            id="soft-cornea-glow"
+            x="-50%"
+            y="-50%"
+            width="200%"
+            height="200%"
+          >
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+
+          <filter id="oil-grain" x="-8%" y="-8%" width="116%" height="116%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.11"
+              numOctaves="2"
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale="0.9"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+
+          <radialGradient id="g-iris-enamel" cx="42%" cy="38%" r="60%">
+            <stop
+              ref={irisStop1Ref}
+              id="iris-stop-1"
+              offset="0%"
+              stopColor="#38BDF8"
+            />
+            <stop
+              ref={irisStop0Ref}
+              id="iris-stop-0"
+              offset="50%"
+              stopColor="#00BFA6"
+            />
+            <stop offset="82%" stopColor="#141210" />
+            <stop offset="100%" stopColor="#0B0A09" />
+          </radialGradient>
+
+          <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#F2D98D" />
+            <stop offset="50%" stopColor="#C59B43" />
+            <stop offset="100%" stopColor="#8A6722" />
+          </linearGradient>
+        </defs>
+
+        <g ref={ringWrapRef} id="g-ring-wrap">
+          <g ref={ringRef} id="g-ring" transform="translate(110 110)">
+            {!ringLoaded && (
+              <g id="g-ring-vec">
+                <circle
+                  r="136"
+                  fill="none"
+                  stroke="url(#g-gold)"
+                  strokeWidth="1.3"
+                  opacity="0.82"
+                />
+                <circle
+                  r="126"
+                  fill="none"
+                  stroke="url(#g-gold)"
+                  strokeWidth="0.95"
+                  strokeDasharray="3 7"
+                  opacity="0.58"
+                />
+                <path
+                  d="M0 -145 L3.5 -132 L-3.5 -132 Z M0 145 L3.5 132 L-3.5 132 Z M-145 0 L-132 3.5 L-132 -3.5 Z M145 0 L132 3.5 L132 -3.5 Z"
+                  fill="url(#g-gold)"
+                />
+              </g>
+            )}
+            <image
+              id="g-ring-oil"
+              href="/assets/giuseppe-ring.webp"
+              x="-158"
+              y="-158"
+              width="316"
+              height="316"
+              onLoad={() => setRingLoaded(true)}
+            />
+          </g>
+        </g>
+
+        <g
+          ref={housingRef}
+          id="g-housing"
+          style={{ transformOrigin: '110px 110px' }}
+        >
+          <path
+            d="M44 110 A66 46 0 1 0 176 110 A66 46 0 1 0 44 110 Z"
+            fill="#0E0D0C"
+          />
+        </g>
+
+        <g clipPath="url(#g-aperture-clip)">
+          <g
+            ref={blinkGateRef}
+            id="g-blink-gate"
+            style={{ transformOrigin: '110px 110px' }}
+          >
+            <g ref={irisRef} id="g-iris" transform="translate(110 110)">
+              <g mask="url(#g-iris-fade-mask)">
+                <circle r="66" fill="url(#g-iris-enamel)" />
+                <image
+                  id="g-iris-oil"
+                  href="/assets/giuseppe-iris.webp"
+                  x="-72"
+                  y="-72"
+                  width="144"
+                  height="144"
+                  style={{ mixBlendMode: 'multiply', opacity: 0.88 }}
+                />
+              </g>
+
+              <g ref={scanTickRef} id="g-scan-tick" style={{ opacity: 0 }}>
+                <path
+                  d="M-9 -40 A41 41 0 0 1 9 -40"
+                  fill="none"
+                  stroke="#F2D98D"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+                <circle cx="0" cy="-41" r="2.4" fill="#FAF8F3" />
+              </g>
+
+              <g ref={pupilRef} id="g-pupil">
+                <circle
+                  ref={pupilDotRef}
+                  id="pupil-dot"
+                  r="11"
+                  fill="#38BDF8"
+                  opacity="0.24"
+                  filter="url(#soft-cornea-glow)"
+                />
+                <image
+                  href="/assets/giuseppe-pupil.webp"
+                  x="-31"
+                  y="-31"
+                  width="62"
+                  height="62"
+                />
+              </g>
+            </g>
+
+            <ellipse
+              id="g-socket-vignette"
+              cx="110"
+              cy="110"
+              rx="66"
+              ry="46"
+              fill="url(#g-socket-grad)"
+            />
+
+            <g id="g-shutter" transform="translate(110 110)" filter="url(#oil-grain)">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <path
+                  key={i}
+                  ref={(el) => {
+                    bladeRefs.current[i] = el;
+                  }}
+                  id={`g-blade-${i}`}
+                  d="M10 -66 L72 -66 L72 18 Q40 -10 10 -66 Z"
+                  fill="#1E1B18"
+                  stroke="#C59B43"
+                  strokeWidth="0.95"
+                />
+              ))}
+            </g>
+
+            <g
+              ref={upperLidRef}
+              id="g-upper-lid"
+              style={{ transformOrigin: '110px 44px' }}
+            >
+              <path d="M18 6 L202 6 L202 52 Q110 68 18 52 Z" fill="#181614" />
+              <path
+                d="M32 52 Q110 68 188 52"
+                fill="none"
+                stroke="url(#g-gold)"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
+
+            <g ref={cheekRef} id="g-cheek">
+              <path
+                d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
+                fill="#181614"
+              />
+              <path
+                d="M36 180 Q110 124 184 180"
+                fill="none"
+                stroke="url(#g-gold)"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </g>
+          </g>
+        </g>
+
+        <g
+          ref={frameOilWrapRef}
+          id="g-frame-oil-wrap"
+          style={{ transformOrigin: '110px 110px' }}
+        >
+          <image
+            id="g-frame-oil"
+            href="/assets/giuseppe-frame.webp"
+            x="-18"
+            y="-18"
+            width="256"
+            height="256"
+          />
+        </g>
+
+        <g ref={glintsRef} id="g-glints">
+          <circle
+            ref={glintAccentRef}
+            id="glint-accent"
+            cx="129"
+            cy="123"
+            r="7"
+            fill="#E8CE82"
+            opacity="0.30"
+            filter="url(#soft-cornea-glow)"
+          />
+          <image
+            href="/assets/giuseppe-glint-main.webp"
+            x="76"
+            y="79"
+            width="34"
+            height="34"
+          />
+          <image
+            href="/assets/giuseppe-glint-sec.webp"
+            x="117"
+            y="111"
+            width="24"
+            height="24"
+          />
+        </g>
+
+        <g
+          ref={happyGlintsRef}
+          id="g-happy-glints"
+          style={{ transformOrigin: '110px 110px', opacity: 0 }}
+        >
+          <image
+            href="/assets/giuseppe-glint-star.webp"
+            x="94"
+            y="44"
+            width="32"
+            height="32"
+          />
+          <image
+            href="/assets/giuseppe-glint-star.webp"
+            x="42"
+            y="94"
+            width="28"
+            height="28"
+          />
+          <image
+            href="/assets/giuseppe-glint-star.webp"
+            x="150"
+            y="94"
+            width="28"
+            height="28"
+          />
+        </g>
+      </svg>
+    );
+  }
+);

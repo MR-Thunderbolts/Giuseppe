@@ -1,0 +1,7 @@
+node_modules
+dist
+.vercel
+legacy
+.DS_Store
+*.log
+
