@@ -36,7 +36,8 @@ export function Masthead({
     <header id="masthead" className={hidden ? 'hidden' : undefined} aria-hidden={hidden || undefined}>
       <div className="mh-cell">
         <span className="mh-brand">
-          El Ojo de <em>Giuseppe</em>
+          <span className="brand-prefix">El Ojo de </span>
+          <em>Giuseppe</em>
         </span>
       </div>
 
@@ -80,7 +81,7 @@ export function Masthead({
           aria-label="Cómo piensa Giuseppe y glosario"
         >
           <CodexIcon name="ico-quill" />
-          <span className="hide-xs">Cómo funciona</span>
+          <span className="hide-md hide-xs">Cómo funciona</span>
         </button>
 
         <button
@@ -88,6 +89,7 @@ export function Masthead({
           className="mh-btn"
           id="btnRecetario"
           onClick={onOpenRecetario}
+          title="Recetario de láminas NotCo"
           aria-label={`Recetario (${archived.size} de 4)`}
         >
           <CodexIcon name="ico-codex" />
@@ -100,6 +102,7 @@ export function Masthead({
           type="button"
           className={`mh-btn${labMode ? ' active' : ''}`}
           id="btnLabLibre"
+          title="Laboratorio libre con 8 ingredientes"
           aria-pressed={labMode}
           onClick={onToggleLab}
         >
@@ -107,15 +110,23 @@ export function Masthead({
           <span className="hide-xs">Lab Libre</span>
         </button>
 
-        <button type="button" className="mh-btn" id="btnHint" onClick={onHint}>
+        <button
+          type="button"
+          className="mh-btn"
+          id="btnHint"
+          title="Pedir pista a Giuseppe"
+          aria-label="Pedir pista a Giuseppe"
+          onClick={onHint}
+        >
           <CodexIcon name="ico-sol" />
-          <span className="hide-xs">Pista</span>
+          <span className="hide-md hide-xs">Pista</span>
         </button>
 
         <button
           type="button"
           className="mh-btn icon-only"
           id="btnSound"
+          title={soundOn ? 'Silenciar sonido' : 'Activar sonido'}
           aria-label={soundOn ? 'Silenciar sonido' : 'Activar sonido'}
           aria-pressed={!soundOn}
           onClick={onToggleSound}

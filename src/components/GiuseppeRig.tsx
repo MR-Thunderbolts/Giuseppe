@@ -26,13 +26,13 @@ interface EmotionParams {
 }
 
 const EMOTIONS: Record<EmotionName, EmotionParams> = {
-  idle: { cheek: 0.2, pupil: 1.08, ringSpd: 1.0, irisY: 1.0, shutter: 0.1, wob: 0, happy: 0.06 },
-  curious: { cheek: 0.14, pupil: 1.2, ringSpd: 1.6, irisY: 1.03, shutter: 0.06, wob: 0, happy: 0.04 },
-  suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.9, shutter: 0.34, wob: 0, happy: 0.0 },
-  analyzing: { cheek: 0.22, pupil: 1.22, ringSpd: 4.8, irisY: 1.04, shutter: 0.04, wob: 0, happy: 0.12 },
-  bonded: { cheek: 0.92, pupil: 1.24, ringSpd: 2.5, irisY: 0.92, shutter: 0.02, wob: 0, happy: 0.65 },
-  synthesis: { cheek: 1.24, pupil: 1.38, ringSpd: 3.8, irisY: 0.94, shutter: 0.0, wob: 0, happy: 1.0 },
-  anomaly: { cheek: 0.0, pupil: 0.66, ringSpd: -3.2, irisY: 1.08, shutter: 0.64, wob: 1, happy: 0.0 },
+  idle: { cheek: 0.0, pupil: 1.08, ringSpd: 1.0, irisY: 1.0, shutter: 0.06, wob: 0, happy: 0.04 },
+  curious: { cheek: 0.0, pupil: 1.2, ringSpd: 1.6, irisY: 1.03, shutter: 0.03, wob: 0, happy: 0.04 },
+  suspicious: { cheek: 0.0, pupil: 0.9, ringSpd: -1.6, irisY: 0.92, shutter: 0.16, wob: 0, happy: 0.0 },
+  analyzing: { cheek: 0.14, pupil: 1.22, ringSpd: 4.8, irisY: 1.04, shutter: 0.03, wob: 0, happy: 0.12 },
+  bonded: { cheek: 0.72, pupil: 1.22, ringSpd: 2.5, irisY: 0.96, shutter: 0.14, wob: 0, happy: 0.65 },
+  synthesis: { cheek: 0.94, pupil: 1.32, ringSpd: 3.8, irisY: 0.96, shutter: 0.16, wob: 0, happy: 1.0 },
+  anomaly: { cheek: 0.0, pupil: 0.76, ringSpd: -3.2, irisY: 1.02, shutter: 0.26, wob: 1, happy: 0.0 },
 };
 
 interface RigState {
@@ -129,14 +129,14 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
       eyeY: 0,
       gazeX: { x: 0, v: 0 },
       gazeY: { x: 0, v: 0 },
-      cheek: { x: 0.04, v: 0 },
+      cheek: { x: 0, v: 0 },
       pupil: { x: 1, v: 0 },
       irisY: { x: 1, v: 0 },
-      shutter: { x: 0.1, v: 0 },
+      shutter: { x: 0.06, v: 0 },
       happy: { x: 0, v: 0 },
       sx: { x: 1, v: 0 },
       sy: { x: 1, v: 0 },
-      lidY: { x: -28, v: 0 },
+      lidY: { x: -22, v: 0 },
       lidRot: { x: 0, v: 0 },
       ringAng: 0,
       blinkT: 0,
@@ -318,7 +318,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           const shutTarget = Math.max(
             e.shutter +
               Math.sin(tNow * 1.7) * 0.015 +
-              Math.sin(s.switchPulse * Math.PI) * 0.65,
+              Math.sin(s.switchPulse * Math.PI) * 0.38,
             blinkCurve
           );
           const kShut = s.blinkT > 0 ? 0.48 : 0.2;
@@ -380,10 +380,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           // Asymmetric upper eyelid hood + sympathetic blink dip
           const baseLidY =
             activeEmotion === 'suspicious'
-              ? 14
+              ? 10
               : activeEmotion === 'analyzing'
-                ? 4
-                : -12;
+                ? -8
+                : -22;
           const tgtLidY = baseLidY + blinkCurve * 7;
           const tgtLidRot =
             activeEmotion === 'suspicious' ? (targetX < s.eyeX ? -6.5 : 6.5) : 0;
@@ -714,24 +714,20 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
               <path d="M18 -24 L202 -24 L202 38 Q110 14 18 38 Z" fill="#181614" />
               <image
                 href="/assets/giuseppe-eyelid.webp"
-                x="24"
-                y="-8"
-                width="172"
-                height="72"
+                x="22"
+                y="14"
+                width="176"
+                height="68"
               />
             </g>
 
             <g ref={cheekRef} id="g-cheek">
-              <path
-                d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
-                fill="#181614"
-              />
               <image
-                href="/assets/giuseppe-eyelid.webp"
-                x="24"
+                href="/assets/giuseppe-blade.webp"
+                x="26"
                 y="122"
-                width="172"
-                height="72"
+                width="168"
+                height="168"
               />
             </g>
           </g>

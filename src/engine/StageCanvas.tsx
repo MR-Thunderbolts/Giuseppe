@@ -41,6 +41,8 @@ import {
 import { clamp, easeInCubic, easeOutBack, lerp } from './math';
 import { organicAudio } from './organicAudio';
 
+const LAB_PORTRAIT_ANGLES = [-152, -116, -64, -28, 28, 64, 116, 152] as const;
+
 export interface StageCanvasProps {
   currentProd: ProductKey;
   labMode: boolean;
@@ -316,19 +318,23 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           : H - 72;
 
         area.x = 0;
-        area.y = top + 8;
+        area.y = top + 6;
         area.w = W;
-        area.h = Math.max(200, bot - top - 16);
+        area.h = Math.max(170, bot - top - 12);
         U = Math.min(area.w, area.h);
 
         eye.x = W * 0.5;
-        eye.y = area.y + area.h * 0.49;
-        eye.r = clamp(U * 0.12, 40, 74);
-        nodeR = clamp(U * 0.082, 28, 45);
+        eye.y = area.y + area.h * 0.48;
+        eye.r = clamp(
+          area.h < 300 ? U * 0.102 : U * 0.115,
+          28,
+          72
+        );
+        nodeR = clamp(U * 0.078, 22, 44);
         hitR = Math.max(nodeR + 18, 44);
         magnetR = U * 0.31;
 
-        const rigSz = clamp(eye.r * 2.26, 104, 174);
+        const rigSz = clamp(eye.r * 2.22, 86, 172);
         propsRef.current.rigRef.current?.layout(eye.x, eye.y, rigSz);
 
         if (
@@ -343,35 +349,47 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         }
 
         const portrait = area.h > area.w * 1.05;
-        const rx = Math.min(area.w * 0.36, U * 0.72);
+        const rx = portrait
+          ? Math.min(area.w * 0.37, U * 0.78)
+          : Math.min(area.w * 0.36, Math.max(U * 0.72, area.w * 0.3));
         const ry = portrait
-          ? Math.min(area.h * 0.36, U * 0.88)
-          : Math.min(area.h * 0.36, U * 0.64);
+          ? Math.min(area.h * 0.36, U * 0.94)
+          : Math.min(area.h * 0.35, U * 0.64);
+        const padX = Math.max(nodeR + 18, Math.min(56, W * 0.135));
+        const padTop = nodeR + 12;
+        const padBot = nodeR + 34;
+        const maxY = Math.max(area.y + padTop, area.y + area.h - padBot);
 
-        for (const n of nodes) {
+        nodes.forEach((n, idx) => {
+          if (propsRef.current.labMode) {
+            const ang =
+              (portrait ? LAB_PORTRAIT_ANGLES : LAB_ANGLES)[idx] ?? n.homeAng;
+            n.homeAng = ang;
+            n.slotAng = ang;
+          }
           const a = (n.homeAng * Math.PI) / 180;
-          n.hx = clamp(eye.x + Math.cos(a) * rx, nodeR + 18, W - nodeR - 18);
+          n.hx = clamp(eye.x + Math.cos(a) * rx, padX, Math.max(padX, W - padX));
           n.hy = clamp(
             eye.y + Math.sin(a) * ry,
-            area.y + nodeR + 14,
-            area.y + area.h - nodeR - 36
+            area.y + padTop,
+            maxY
           );
           const s = (n.slotAng * Math.PI) / 180;
           const R = eye.r + nodeR * 2.68;
-          n.sx = clamp(eye.x + Math.cos(s) * R, nodeR + 18, W - nodeR - 18);
+          n.sx = clamp(eye.x + Math.cos(s) * R, padX, Math.max(padX, W - padX));
           n.sy = clamp(
             eye.y + Math.sin(s) * R,
-            area.y + nodeR + 16,
-            area.y + area.h - nodeR - 28
+            area.y + padTop,
+            maxY
           );
           if (n.x === 0 && n.y === 0) {
             n.x = n.hx;
             n.y = n.hy;
           } else {
-            n.x = clamp(n.x, nodeR + 10, W - nodeR - 10);
-            n.y = clamp(n.y, area.y + nodeR, area.y + area.h - nodeR);
+            n.x = clamp(n.x, padX, Math.max(padX, W - padX));
+            n.y = clamp(n.y, area.y + padTop, maxY);
           }
-        }
+        });
 
         bgCanvas = buildPaperBackground(W, H, DPR);
       };
@@ -1153,11 +1171,14 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           const damp = Math.exp(-6.5 * dt);
           n.vx *= damp;
           n.vy *= damp;
-          n.x = clamp(n.x + n.vx * dt, nodeR + 10, area.w - nodeR - 10);
+          const padX = Math.max(nodeR + 14, Math.min(50, area.w * 0.12));
+          const padTop = nodeR * 0.85;
+          const padBot = nodeR + 32;
+          n.x = clamp(n.x + n.vx * dt, padX, Math.max(padX, area.w - padX));
           n.y = clamp(
             n.y + n.vy * dt,
-            area.y + nodeR * 0.65,
-            area.y + area.h - nodeR * 0.65
+            area.y + padTop,
+            Math.max(area.y + padTop, area.y + area.h - padBot)
           );
         }
 
@@ -1552,6 +1573,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 linked: isNodeLinked(n, isLab),
                 complete: S.complete,
                 img: cutouts[n.id],
+                logicalW: W,
               });
             }
           }
@@ -1567,6 +1589,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
                 linked: isNodeLinked(n, isLab),
                 complete: S.complete,
                 img: cutouts[n.id],
+                logicalW: W,
               });
             }
           }
@@ -1912,6 +1935,16 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           if (!disposed) layoutPositions();
         });
       }
+      const mastElObs = document.getElementById('masthead');
+      const botElObs = document.getElementById('bottomBar');
+      const chromeRo =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(onResize)
+          : null;
+      if (chromeRo) {
+        if (mastElObs) chromeRo.observe(mastElObs);
+        if (botElObs) chromeRo.observe(botElObs);
+      }
 
       rafId = requestAnimationFrame(frame);
 
@@ -1922,6 +1955,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         window.clearTimeout(orientT);
         window.clearTimeout(labCompleteT);
         controlsRef.current = null;
+        chromeRo?.disconnect();
         window.removeEventListener('pointermove', onWindowPointerMove);
         window.removeEventListener('pointerleave', onWindowPointerLeave);
         cvs.removeEventListener('pointerdown', onCanvasPointerDown);

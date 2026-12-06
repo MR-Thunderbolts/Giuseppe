@@ -935,6 +935,7 @@ export interface DrawBotanicalNodeOptions {
   linked: boolean;
   complete: boolean;
   img?: CutoutImage;
+  logicalW?: number;
 }
 
 export function drawBotanicalNode(
@@ -1024,13 +1025,16 @@ export function drawBotanicalNode(
   ctx.restore();
 
   if (enterRatio > 0.45 && (!complete || scale > 0.45)) {
-    const lx = n.x;
-    const ly = n.y + sz * 0.52;
-    ctx.save();
-    ctx.translate(lx, ly);
+    const titlePx = nodeR < 28 ? 10.5 : nodeR < 34 ? 11.5 : 12.5;
+    const subPx = nodeR < 28 ? 9 : 10;
     const label = `${n.fig} · ${n.name}`;
-    ctx.font = 'italic 600 12.5px "Fraunces", Georgia, serif';
-    const tw = ctx.measureText(label).width + 14;
+    ctx.save();
+    ctx.font = `italic 600 ${titlePx}px "Fraunces", Georgia, serif`;
+    const tw = ctx.measureText(label).width + 12;
+    const maxW = opts.logicalW ?? (ctx.canvas.clientWidth || 1024);
+    const lx = clamp(n.x, tw / 2 + 5, Math.max(tw / 2 + 5, maxW - tw / 2 - 5));
+    const ly = n.y + sz * 0.52;
+    ctx.translate(lx, ly);
     ctx.fillStyle = isDrag ? '#141210' : '#FAF8F3';
     ctx.strokeStyle = 'rgba(20,18,16,0.26)';
     ctx.lineWidth = 1;
@@ -1042,7 +1046,7 @@ export function drawBotanicalNode(
     ctx.fillText(label, 0, 0);
     if (!linked) {
       ctx.fillStyle = '#5A554C';
-      ctx.font = '500 10px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = `500 ${subPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
       ctx.fillText(n.sub, 0, 17);
     }
     ctx.restore();

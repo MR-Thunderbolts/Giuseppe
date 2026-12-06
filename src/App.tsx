@@ -23,10 +23,17 @@ import type {
 } from './types/giuseppe';
 
 export function App() {
+  const skipIntro =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('skipIntro') === '1';
+  const initialLab =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('lab') === '1';
+
   const [currentProd, setCurrentProd] = useState<ProductKey>('notmilk');
-  const [labMode, setLabMode] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [introOpen, setIntroOpen] = useState(true);
+  const [labMode, setLabMode] = useState(initialLab);
+  const [started, setStarted] = useState(skipIntro);
+  const [introOpen, setIntroOpen] = useState(!skipIntro);
   const [synthesisOpen, setSynthesisOpen] = useState(false);
   const [labCelebration, setLabCelebration] = useState(false);
   const [labMastered, setLabMastered] = useState(false);
@@ -77,15 +84,23 @@ export function App() {
 
   // Measure masthead bottom dynamically for Marginalia stem alignment
   useEffect(() => {
+    const mh = document.getElementById('masthead');
     const updateMh = () => {
-      const mh = document.getElementById('masthead');
       if (mh) {
         setMastheadBottom(mh.getBoundingClientRect().bottom);
       }
     };
     updateMh();
     window.addEventListener('resize', updateMh);
-    return () => window.removeEventListener('resize', updateMh);
+    const ro =
+      mh && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateMh)
+        : null;
+    if (mh && ro) ro.observe(mh);
+    return () => {
+      window.removeEventListener('resize', updateMh);
+      ro?.disconnect();
+    };
   }, [currentProd, labMode]);
 
   // 1-Minute Demo Timer (URL ?demo=1 or keyboard D / R when no modal is open)

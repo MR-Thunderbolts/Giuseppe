@@ -33,7 +33,7 @@ export function MarginaliaCard({
       if (!box) return;
       const boxBottom = topPx + box.offsetHeight;
       const eyeTop = eyeMetrics.y - eyeMetrics.rigSz * 0.81;
-      const nextH = Math.max(12, Math.min(140, eyeTop - boxBottom - 10));
+      const nextH = Math.max(0, Math.min(130, eyeTop - boxBottom - 8));
       setStemH(Math.round(nextH));
     };
 
@@ -95,10 +95,12 @@ export function MarginaliaCard({
               {payload.sub}
             </p>
           </div>
-          <div className="marg-stem" aria-hidden="true">
-            <div className="marg-stem-line" id="margStemLine" style={{ height: `${stemH}px` }} />
-            <div className="marg-stem-diamond">&#9670;</div>
-          </div>
+          {stemH >= 10 && (
+            <div className="marg-stem" aria-hidden="true">
+              <div className="marg-stem-line" id="margStemLine" style={{ height: `${stemH}px` }} />
+              <div className="marg-stem-diamond">&#9670;</div>
+            </div>
+          )}
         </motion.aside>
       )}
     </AnimatePresence>

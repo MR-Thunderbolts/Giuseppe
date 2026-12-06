@@ -170,18 +170,14 @@ export function MiniGiuseppeEye({
 
         <g
           className={happyLoop ? 'prev-cheek-smile' : undefined}
-          transform={happyLoop ? undefined : 'translate(0 30)'}
+          transform={happyLoop ? undefined : 'translate(0 38)'}
         >
-          <path
-            d="M22 188 Q110 124 198 188 L198 220 L22 220 Z"
-            fill="#181614"
-          />
           <image
-            href="/assets/giuseppe-eyelid.webp"
-            x="24"
+            href="/assets/giuseppe-blade.webp"
+            x="26"
             y="122"
-            width="172"
-            height="72"
+            width="168"
+            height="168"
           />
         </g>
       </g>
