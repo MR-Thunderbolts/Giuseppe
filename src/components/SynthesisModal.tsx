@@ -15,6 +15,7 @@ export interface SynthesisModalProps {
   open: boolean;
   prodKey: ProductKey;
   archived: ReadonlySet<ProductKey>;
+  flawless?: boolean;
   labCelebration?: boolean;
   onNext: () => void;
   onOpenRecetario: () => void;
@@ -26,6 +27,7 @@ export function SynthesisModal({
   open,
   prodKey,
   archived,
+  flawless = false,
   labCelebration = false,
   onNext,
   onOpenRecetario,
@@ -184,6 +186,17 @@ export function SynthesisModal({
               <>
                 <div className="stickers">
                   <span className="sticker gold">Síntesis ilustrativa · 99.8%*</span>
+                  {flawless ? (
+                    <span className="sticker botanical">
+                      <CodexIcon name="ico-laurel" />
+                      <span>Síntesis Impecable · 0 anomalías</span>
+                    </span>
+                  ) : (
+                    <span className="sticker">
+                      <CodexIcon name="ico-astrolabe" />
+                      <span>Completa sin errores para el Laurel Dorado</span>
+                    </span>
+                  )}
                 </div>
 
                 <div className="lockup">

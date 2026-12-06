@@ -40,6 +40,8 @@ export function App() {
   const [recetarioOpen, setRecetarioOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [archived, setArchived] = useState<Set<ProductKey>>(() => new Set());
+  const [flawlessArchived, setFlawlessArchived] = useState<Set<ProductKey>>(() => new Set());
+  const [lastRunFlawless, setLastRunFlawless] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
 
   const [hudSnapshot, setHudSnapshot] = useState<HudSnapshot>({
@@ -250,12 +252,20 @@ export function App() {
     });
   }, [handleMarginalia]);
 
-  const handleSynthesisReady = useCallback((prodKey: ProductKey) => {
+  const handleSynthesisReady = useCallback((prodKey: ProductKey, flawless: boolean) => {
     setArchived((prev) => {
       const next = new Set(prev);
       next.add(prodKey);
       return next;
     });
+    if (flawless) {
+      setFlawlessArchived((prev) => {
+        const next = new Set(prev);
+        next.add(prodKey);
+        return next;
+      });
+    }
+    setLastRunFlawless(flawless);
     setLabCelebration(false);
     setSynthesisOpen(true);
   }, []);
@@ -381,6 +391,7 @@ export function App() {
         isDragging={hudSnapshot.isDragging}
         onMouseEnter={handleMargMouseEnter}
         onMouseLeave={handleMargMouseLeave}
+        onAction={handleOpenHowGiuseppe}
       />
 
       {!hideChrome && !recetarioOpen && !howOpen && kbNodes.length > 0 && (
@@ -426,6 +437,7 @@ export function App() {
         open={synthesisOpen}
         prodKey={currentProd}
         archived={archived}
+        flawless={lastRunFlawless}
         labCelebration={labCelebration}
         onNext={handleNextLamina}
         onOpenRecetario={handleOpenRecetario}
@@ -436,6 +448,7 @@ export function App() {
       <RecetarioModal
         open={recetarioOpen}
         archived={archived}
+        flawlessArchived={flawlessArchived}
         labMastered={labMastered}
         onClose={() => setRecetarioOpen(false)}
         onSelectProduct={(k) => {

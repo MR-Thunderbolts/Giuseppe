@@ -595,6 +595,29 @@ body {
   margin-top: 3px;
 }
 
+.marg-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border: 1px solid #8A6722;
+  background: var(--paper-bg);
+  font-family: var(--serif);
+  font-variant-caps: all-small-caps;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.marg-action-btn:hover {
+  background: var(--ink);
+  color: var(--paper-plate);
+}
+
 /* ---------- 3. Alchemist's Synthesis Console Bottom Bar ---------- */
 #bottomBar {
   position: fixed;
@@ -1629,6 +1652,18 @@ body {
 .sticker.gold {
   background: var(--gold-light);
   color: var(--ink);
+}
+
+.sticker.botanical {
+  border-color: var(--botanical);
+  background: color-mix(in srgb, var(--botanical) 12%, var(--paper-plate));
+  color: var(--botanical);
+  --ico-ink: var(--botanical);
+}
+
+.sticker .codex-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .sticker.ink {

@@ -11,6 +11,7 @@ export interface MarginaliaCardProps {
   isDragging?: boolean;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
+  onAction?: () => void;
 }
 
 export function MarginaliaCard({
@@ -21,6 +22,7 @@ export function MarginaliaCard({
   isDragging = false,
   onMouseEnter,
   onMouseLeave,
+  onAction,
 }: MarginaliaCardProps) {
   const margBoxRef = useRef<HTMLDivElement>(null);
   const [stemH, setStemH] = useState(28);
@@ -129,6 +131,15 @@ export function MarginaliaCard({
                   <p className="marginalia-sub" id="margSub">
                     {payload.sub}
                   </p>
+                )}
+                {payload.actionLabel && onAction && (
+                  <button
+                    type="button"
+                    className="marg-action-btn"
+                    onClick={onAction}
+                  >
+                    {payload.actionLabel}
+                  </button>
                 )}
               </div>
             </div>

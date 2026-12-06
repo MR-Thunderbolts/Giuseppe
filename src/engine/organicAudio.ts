@@ -12,7 +12,7 @@ export type AudioModeKey =
   | 'notchicken'
   | 'lab';
 
-type StringInstrument = 'lute' | 'theorbo' | 'virginal';
+type StringInstrument = 'lute' | 'theorbo' | 'virginal' | 'harp';
 
 interface ModePalette {
   name: string;
@@ -66,7 +66,19 @@ const MODE_PALETTES: Record<AudioModeKey, ModePalette> = {
   },
 };
 
-const RICERCAR_MELODY = [0, 2, 4, -1, 3, 2, 4, -1, 5, 4, 2, -1, 4, 3, 1, -1] as const;
+// 32-eighth-note flowing Renaissance Pavane / Romanesca melody (-1 only for subtle lyrical breath while companion lute/theorbo & consort pad sustain underneath)
+const PAVANE_DESCANT: readonly number[] = [
+  0, -1, 2, -1, 4, -1, 3, 2,
+  1, -1, 2, -1, 4, -1, 5, -1,
+  4, -1, 3, 2, 1, -1, 0, -1,
+  2, -1, 3, -1, 4, -1, 2, -1,
+];
+const PAVANE_ACCOMP: readonly number[] = [
+  0, -1, 2, 1, -1, 2, 3, 2,
+  1, -1, 2, 0, -1, 2, 3, 1,
+  2, -1, 1, 2, -1, 3, 2, 0,
+  1, -1, 2, 3, -1, 2, 1, 3,
+];
 
 class OrganicAudioEngine {
   private ctx: AudioContext | null = null;
@@ -90,7 +102,13 @@ class OrganicAudioEngine {
   private gambaLfo: OscillatorNode | null = null;
   private gambaLfoGain: GainNode | null = null;
 
-  // Generative modal Renaissance pavane / ricercar scheduler
+  // Continuous whisper-soft consort organetto/gamba breathing pad (prevents dead silence)
+  private padOscRoot: OscillatorNode | null = null;
+  private padOscFifth: OscillatorNode | null = null;
+  private padFilter: BiquadFilterNode | null = null;
+  private padGain: GainNode | null = null;
+
+  // Generative modal Renaissance pavane scheduler
   private ambientTimer: number | null = null;
   private nextBeatTime = 0;
   private beatStep = 0;
@@ -184,6 +202,7 @@ class OrganicAudioEngine {
       }
 
       this.setupGambaConsort();
+      this.setupAmbientPad();
       this.attachVisibilityHandler();
       this.startAmbientScheduler();
     } catch {
@@ -217,12 +236,18 @@ class OrganicAudioEngine {
 
   setMode(mode: AudioModeKey): void {
     this.mode = mode;
-    if (this.ctx && this.gambaOsc1 && this.gambaOsc2 && this.gambaOsc3) {
-      const pal = MODE_PALETTES[mode];
+    const pal = MODE_PALETTES[mode];
+    if (this.ctx) {
       const t = this.ctx.currentTime;
-      this.gambaOsc1.frequency.setTargetAtTime(pal.gambaRoot, t, 0.12);
-      this.gambaOsc2.frequency.setTargetAtTime(pal.gambaFifth, t, 0.12);
-      this.gambaOsc3.frequency.setTargetAtTime(pal.gambaRoot * 2, t, 0.12);
+      if (this.gambaOsc1 && this.gambaOsc2 && this.gambaOsc3) {
+        this.gambaOsc1.frequency.setTargetAtTime(pal.gambaRoot, t, 0.12);
+        this.gambaOsc2.frequency.setTargetAtTime(pal.gambaFifth, t, 0.12);
+        this.gambaOsc3.frequency.setTargetAtTime(pal.gambaRoot * 2, t, 0.12);
+      }
+      if (this.padOscRoot && this.padOscFifth) {
+        this.padOscRoot.frequency.setTargetAtTime(pal.bass[0], t, 0.25);
+        this.padOscFifth.frequency.setTargetAtTime(pal.bass[0] * 1.4983, t, 0.25);
+      }
     }
   }
 
@@ -301,6 +326,43 @@ class OrganicAudioEngine {
     this.gambaLfo.start();
   }
 
+  private setupAmbientPad(): void {
+    if (!this.ctx || !this.ambientBus || !this.reverb) return;
+    const pal = MODE_PALETTES[this.mode];
+
+    this.padOscRoot = this.ctx.createOscillator();
+    this.padOscRoot.type = 'triangle';
+    this.padOscRoot.frequency.value = pal.bass[0];
+
+    this.padOscFifth = this.ctx.createOscillator();
+    this.padOscFifth.type = 'sine';
+    this.padOscFifth.frequency.value = pal.bass[0] * 1.4983;
+
+    this.padFilter = this.ctx.createBiquadFilter();
+    this.padFilter.type = 'lowpass';
+    this.padFilter.frequency.value = 420;
+    this.padFilter.Q.value = 0.7;
+
+    this.padGain = this.ctx.createGain();
+    this.padGain.gain.value = 0.032;
+
+    const rG = this.ctx.createGain();
+    rG.gain.value = 0.62;
+    const fG = this.ctx.createGain();
+    fG.gain.value = 0.38;
+
+    this.padOscRoot.connect(rG);
+    rG.connect(this.padFilter);
+    this.padOscFifth.connect(fG);
+    fG.connect(this.padFilter);
+    this.padFilter.connect(this.padGain);
+    this.padGain.connect(this.ambientBus);
+    this.padGain.connect(this.reverb);
+
+    this.padOscRoot.start();
+    this.padOscFifth.start();
+  }
+
   private getPluckedBuffer(
     freq: number,
     instrument: StringInstrument,
@@ -321,10 +383,19 @@ class OrganicAudioEngine {
 
     const cfg =
       instrument === 'theorbo'
-        ? { pickPos: 0.38, smoothPasses: 3, damp: 0.48, decay: 0.9978 }
+        ? { pickPos: 0.38, smoothPasses: 3, damp: 0.48, sustainSec: 3.4 }
         : instrument === 'virginal'
-          ? { pickPos: 0.14, smoothPasses: 0, damp: 0.22, decay: 0.9955 }
-          : { pickPos: 0.28, smoothPasses: 2, damp: 0.42, decay: 0.9965 };
+          ? { pickPos: 0.14, smoothPasses: 0, damp: 0.22, sustainSec: 1.9 }
+          : instrument === 'harp'
+            ? { pickPos: 0.34, smoothPasses: 3, damp: 0.46, sustainSec: 2.3 }
+            : { pickPos: 0.28, smoothPasses: 2, damp: 0.42, sustainSec: 2.5 };
+
+    // Frequency-compensated decay so upper registers sustain warmly without dropping early
+    const decay = clamp(
+      Math.pow(0.0035, 1 / Math.max(40, safeFreq * cfg.sustainSec)),
+      0.985,
+      0.9994
+    );
 
     // Excitation burst shaped by pluck-position comb
     const raw = new Float32Array(period);
@@ -349,7 +420,7 @@ class OrganicAudioEngine {
     for (let i = period; i < total; i++) {
       const a = data[i - period];
       const b = data[i - period - 1 >= 0 ? i - period - 1 : i - period];
-      data[i] = cfg.decay * ((1 - cfg.damp) * a + cfg.damp * b);
+      data[i] = decay * ((1 - cfg.damp) * a + cfg.damp * b);
     }
 
     // Peak normalize & click-free fade-in / tail fade-out
@@ -502,88 +573,103 @@ class OrganicAudioEngine {
 
   private startAmbientScheduler(): void {
     if (this.ambientTimer !== null || !this.ctx) return;
-    this.nextBeatTime = this.ctx.currentTime + 0.14;
+    this.nextBeatTime = this.ctx.currentTime + 0.12;
     this.beatStep = 0;
 
-    const TACTUS = 0.86; // ~70 BPM stately Renaissance pavane pulse
+    const STEP_SEC = 0.45; // Continuous 32-eighth-note Renaissance Pavane / Romanesca
 
     this.ambientTimer = window.setInterval(() => {
       if (!this.ctx || !this.enabled || document.hidden) return;
       if (this.ctx.state !== 'running') return;
 
-      const lookAhead = this.ctx.currentTime + 0.48;
+      const lookAhead = this.ctx.currentTime + 0.45;
       if (this.nextBeatTime < this.ctx.currentTime - 0.25) {
-        this.nextBeatTime = this.ctx.currentTime + 0.06;
+        this.nextBeatTime = this.ctx.currentTime + 0.05;
       }
 
       while (this.nextBeatTime < lookAhead) {
         const rel = this.nextBeatTime - this.ctx.currentTime;
         const pal = MODE_PALETTES[this.mode];
-        const step = this.beatStep % 16;
-        const rubato = (Math.random() - 0.5) * 0.014;
+        const step = this.beatStep % 32;
+        const rubato = (Math.random() - 0.5) * 0.012;
 
-        // Theorbo root / fourth-bar pedal + gentle lute rolled dyad
-        if (step % 4 === 0) {
-          const bassIdx = Math.floor(step / 4) % 4;
+        // Voice 1: Theorbo bass roots + gentle pad harmonic shift every bar half
+        if (step % 8 === 0) {
+          const bassIdx = Math.floor(step / 8) % 4;
           const bassFreq = pal.bass[bassIdx];
+          this.playInstrumentNote(bassFreq, 'theorbo', rel, -0.2, 0.21, 3.2, true);
+          if (this.padOscRoot && this.padOscFifth) {
+            const targetTime = this.ctx.currentTime + Math.max(0, rel);
+            this.padOscRoot.frequency.setTargetAtTime(bassFreq, targetTime, 0.22);
+            this.padOscFifth.frequency.setTargetAtTime(
+              bassFreq * 1.4983,
+              targetTime,
+              0.22
+            );
+          }
+        } else if (step % 8 === 4) {
+          const bassIdx = Math.floor(step / 8) % 4;
           this.playInstrumentNote(
-            bassFreq,
+            pal.bass[bassIdx] * 1.4983,
             'theorbo',
-            rel,
-            -0.18,
-            0.22,
-            2.6,
-            true
-          );
-          const fifthIdx = (bassIdx + 2) % 4;
-          this.playInstrumentNote(
-            pal.chord[fifthIdx],
-            'lute',
-            rel + 0.055,
-            0.16,
-            0.13,
-            1.7,
+            rel + 0.01,
+            -0.12,
+            0.12,
+            2.1,
             true
           );
         }
 
-        // Lute ricercar melodic voice
-        const deg = RICERCAR_MELODY[step];
-        if (deg >= 0) {
-          const variation = this.barCount % 2 === 1 && step === 9 ? 1 : 0;
-          const noteFreq =
-            pal.scale[(deg + variation) % pal.scale.length];
+        // Voice 2: Continuous flowing lute / harp chordal accompaniment bridging across bars
+        const accIdx = PAVANE_ACCOMP[step];
+        if (accIdx >= 0) {
+          const accFreq = pal.chord[accIdx % pal.chord.length];
           this.playInstrumentNote(
-            noteFreq,
-            'lute',
+            accFreq,
+            step % 4 === 3 ? 'harp' : 'lute',
             rel + rubato,
-            step % 2 === 0 ? 0.22 : -0.14,
-            0.15,
-            1.5,
+            step % 2 === 0 ? -0.18 : 0.18,
+            step % 4 === 3 ? 0.095 : 0.115,
+            1.9,
             true
           );
         }
 
-        // Whisper-soft consort recorder phrase every other half-bar
-        if (step === 4 || (this.barCount % 2 === 1 && step === 12)) {
-          const recIdx = step === 4 ? 4 : 2;
+        // Voice 3: Lyrical recorder legato arch + lute descant melody
+        const melDeg = PAVANE_DESCANT[step];
+        if (melDeg >= 0) {
+          const alt = this.barCount % 2 === 1 && (step === 14 || step === 28) ? 1 : 0;
+          const melFreq = pal.scale[(melDeg + alt) % pal.scale.length];
+          this.playInstrumentNote(
+            melFreq,
+            'lute',
+            rel + rubato * 0.7,
+            0.22,
+            0.135,
+            2.1,
+            true
+          );
+        }
+
+        if (step % 8 === 0 && (step === 0 || step === 16 || this.barCount % 2 === 1)) {
+          const recDeg = step === 0 ? 4 : step === 16 ? 2 : 3;
           this.playRecorder(
-            pal.scale[recIdx],
-            rel + 0.04,
-            1.65,
-            0.055,
-            -0.25,
+            pal.scale[recDeg],
+            rel + 0.03,
+            2.15,
+            0.052,
+            -0.22,
             true
           );
         }
 
         this.beatStep++;
-        if (this.beatStep % 16 === 0) {
+        if (this.beatStep % 32 === 0) {
           this.barCount++;
         }
-        this.nextBeatTime += TACTUS;
+        this.nextBeatTime += STEP_SEC;
       }
-    }, 200);
+    }, 120);
   }
 
   setEnabled(on: boolean): void {
@@ -631,53 +717,52 @@ class OrganicAudioEngine {
     }
   }
 
-  pickup(): void {
-    if (!this.ctx || !this.enabled || !this.master) return;
-    const t = this.ctx.currentTime;
-    const pal = MODE_PALETTES[this.mode];
-    this.playInstrumentNote(pal.gambaRoot * 1.5, 'lute', 0, -0.08, 0.14, 0.35);
-
-    if (this.noiseBuf) {
-      const n = this.ctx.createBufferSource();
-      n.buffer = this.noiseBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1100;
-      bp.Q.value = 1.1;
-      const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.0001, t);
-      ng.gain.linearRampToValueAtTime(0.055, t + 0.004);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
-      n.connect(bp);
-      bp.connect(ng);
-      ng.connect(this.master);
-      n.start(t);
-      n.stop(t + 0.042);
+  pickup(noteIndex = 0): void {
+    if (!this.ctx || !this.enabled || !this.soundboardInput || !this.reverb) {
+      return;
     }
+    const pal = MODE_PALETTES[this.mode];
+    const idx = ((noteIndex % pal.scale.length) + pal.scale.length) % pal.scale.length;
+    const freq = pal.scale[idx];
+    const t = this.ctx.currentTime;
+
+    // Warm crystalline Renaissance gut-harp pluck tuned to the plant's modal note
+    this.playInstrumentNote(freq, 'harp', 0, (idx - 3.5) * 0.08, 0.125, 1.35);
+
+    // Delicate 12th-fret harmonic bloom (zero harsh noise thuds)
+    const harm = this.ctx.createOscillator();
+    harm.type = 'sine';
+    harm.frequency.value = freq * 2;
+    const hg = this.ctx.createGain();
+    hg.gain.setValueAtTime(0.0001, t);
+    hg.gain.linearRampToValueAtTime(0.032, t + 0.018);
+    hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    harm.connect(hg);
+    hg.connect(this.soundboardInput);
+    hg.connect(this.reverb);
+    harm.start(t);
+    harm.stop(t + 0.46);
+  }
+
+  putDown(noteIndex = 0): void {
+    if (!this.ctx || !this.enabled) return;
+    const pal = MODE_PALETTES[this.mode];
+    const idx = ((noteIndex % pal.chord.length) + pal.chord.length) % pal.chord.length;
+    this.playInstrumentNote(
+      pal.chord[idx] * 0.5,
+      'harp',
+      0,
+      -0.06,
+      0.055,
+      0.95
+    );
   }
 
   tapInspect(): void {
-    if (!this.ctx || !this.enabled || !this.master) return;
-    const t = this.ctx.currentTime;
+    if (!this.ctx || !this.enabled) return;
     const pal = MODE_PALETTES[this.mode];
-    this.playInstrumentNote(pal.scale[4], 'lute', 0, 0.1, 0.15, 0.9);
-    if (this.noiseBuf) {
-      const n = this.ctx.createBufferSource();
-      n.buffer = this.noiseBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 950;
-      bp.Q.value = 2.0;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.04, t + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
-      n.connect(bp);
-      bp.connect(g);
-      g.connect(this.master);
-      n.start(t);
-      n.stop(t + 0.032);
-    }
+    this.playInstrumentNote(pal.scale[4], 'harp', 0, 0.08, 0.095, 1.15);
+    this.playInstrumentNote(pal.scale[7], 'virginal', 0.045, 0.16, 0.05, 0.85);
   }
 
   pageTurn(): void {

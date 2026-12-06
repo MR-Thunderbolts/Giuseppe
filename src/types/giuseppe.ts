@@ -162,6 +162,7 @@ export interface MarginaliaPayload {
   ingImg?: IngredientKey;
   pairImgs?: [IngredientKey, IngredientKey];
   pills?: string[];
+  actionLabel?: string;
   durationMs?: number;
 }
 

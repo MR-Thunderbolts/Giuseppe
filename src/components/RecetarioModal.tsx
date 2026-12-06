@@ -7,6 +7,7 @@ import { CodexIcon } from './CodexIcons';
 export interface RecetarioModalProps {
   open: boolean;
   archived: ReadonlySet<ProductKey>;
+  flawlessArchived?: ReadonlySet<ProductKey>;
   labMastered?: boolean;
   onClose: () => void;
   onSelectProduct: (k: ProductKey) => void;
@@ -16,6 +17,7 @@ export interface RecetarioModalProps {
 export function RecetarioModal({
   open,
   archived,
+  flawlessArchived,
   labMastered = false,
   onClose,
   onSelectProduct,
@@ -103,6 +105,7 @@ export function RecetarioModal({
               {PRODUCT_ORDER.map((key, index) => {
                 const product = PRODUCTS[key];
                 const done = archived.has(key);
+                const isFlawless = flawlessArchived?.has(key) ?? false;
                 const pairEntries = Object.entries(product.pairs);
 
                 return (
@@ -118,8 +121,8 @@ export function RecetarioModal({
                       {done ? (
                         <span className="riso-dots">
                           <i style={{ background: product.accent }} />
-                          <span>Sintetizada</span>
-                          <CodexIcon name="ico-seal" />
+                          <span>{isFlawless ? 'Impecable' : 'Sintetizada'}</span>
+                          <CodexIcon name={isFlawless ? 'ico-laurel' : 'ico-seal'} />
                         </span>
                       ) : (
                         <span className="herb-status-pending">Por sintetizar</span>
