@@ -77,10 +77,33 @@ export function App() {
   const rigRef = useRef<RigHandle | null>(null);
   const stageRef = useRef<StageHandle | null>(null);
 
-  // Keep <html data-product="..."> synced so CSS accents morph per NotCo SKU
+  // Keep <html data-product="..."> & Renaissance audio mode synced per NotCo SKU
   useEffect(() => {
     document.documentElement.dataset.product = labMode ? 'notmilk' : currentProd;
+    organicAudio.setMode(labMode ? 'lab' : currentProd);
   }, [currentProd, labMode]);
+
+  // Duck Renaissance chamber music softly while a modal is open
+  useEffect(() => {
+    organicAudio.setModalDuck(introOpen || synthesisOpen || recetarioOpen || howOpen);
+  }, [introOpen, synthesisOpen, recetarioOpen, howOpen]);
+
+  // Awaken Renaissance consort gently on user's first interaction
+  useEffect(() => {
+    const unlock = () => {
+      if (organicAudio.isEnabled()) {
+        organicAudio.init();
+      }
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   // Measure masthead bottom dynamically for Marginalia stem alignment
   useEffect(() => {
@@ -183,12 +206,14 @@ export function App() {
 
   const handleStart = useCallback(() => {
     organicAudio.init();
+    organicAudio.pageTurn();
     setStarted(true);
     setIntroOpen(false);
   }, []);
 
   const handleSelectProd = useCallback((k: ProductKey) => {
     organicAudio.init();
+    organicAudio.pageTurn();
     setStarted(true);
     setIntroOpen(false);
     setSynthesisOpen(false);
@@ -201,6 +226,7 @@ export function App() {
 
   const handleToggleLab = useCallback(() => {
     organicAudio.init();
+    organicAudio.pageTurn();
     setStarted(true);
     setIntroOpen(false);
     setSynthesisOpen(false);
@@ -214,8 +240,9 @@ export function App() {
           tag: 'Lab Libre · 8 Ingredientes',
           stampText: 'Modo Abierto',
           stampTone: 'neutral',
-          quote: '«Combina ingredientes de distintas recetas para descubrir sinergias cruzadas.»',
-          sub: 'Prueba Piña × Repollo, Garbanzo × Girasol, Cacao × Espinaca o Durazno × Choclo.',
+          pills: ['4 sinergias cruzadas'],
+          quote: '«Combina plantas de distintas recetas para descubrir sinergias.»',
+          sub: 'Ejemplos: Piña × Repollo · Garbanzo × Girasol · Cacao × Espinaca.',
           durationMs: 6500,
         });
       }
@@ -283,6 +310,7 @@ export function App() {
 
   const handleOpenRecetario = useCallback(() => {
     organicAudio.init();
+    organicAudio.pageTurn();
     setSynthesisOpen(false);
     setLabCelebration(false);
     setHowOpen(false);
@@ -291,6 +319,7 @@ export function App() {
 
   const handleOpenHowGiuseppe = useCallback(() => {
     organicAudio.init();
+    organicAudio.pageTurn();
     setRecetarioOpen(false);
     setHowOpen(true);
   }, []);
@@ -416,7 +445,11 @@ export function App() {
         onOpenHowGiuseppe={handleOpenHowGiuseppe}
       />
 
-      <HowGiuseppeModal open={howOpen} onClose={() => setHowOpen(false)} />
+      <HowGiuseppeModal
+        open={howOpen}
+        initialProd={currentProd}
+        onClose={() => setHowOpen(false)}
+      />
 
       <span
         style={{

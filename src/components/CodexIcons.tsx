@@ -217,46 +217,63 @@ export function CodexSprite() {
 
       <symbol id="ico-sound" viewBox="0 0 24 24" fill="none">
         <path
-          d="M12 4.5C8.8 4.5 7 7.2 7 11C7 14 5.8 15.5 4.8 16.8H19.2C18.2 15.5 17 14 17 11C17 7.2 15.2 4.5 12 4.5Z"
+          d="M14.2 5.2C14.8 4.2 15.8 3.6 17.5 3.8L18.8 4L17 6.8"
+          stroke="var(--ico-ink)"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M14.2 5.2L10.8 9.2C7.8 9.4 5.2 11.7 5.2 14.8C5.2 17.9 7.6 20 10.6 20C13.6 20 15.6 17.5 15.4 14.1L17 6.8"
           fill="var(--ico-tint)"
           stroke="var(--ico-ink)"
           strokeWidth="1.45"
           strokeLinejoin="round"
         />
-        <path
-          d="M10.2 17C10.4 18.1 11.1 19 12 19C12.9 19 13.6 18.1 13.8 17M12 3V4.5"
+        <circle
+          cx="10.2"
+          cy="14.9"
+          r="1.9"
           stroke="var(--ico-ink)"
-          strokeWidth="1.35"
-          strokeLinecap="round"
+          strokeWidth="1.15"
         />
         <path
-          d="M19.8 8.5C20.8 10.2 20.8 12.2 19.8 13.8M4.2 8.5C3.2 10.2 3.2 12.2 4.2 13.8"
+          d="M18.6 10.2C19.8 11.6 19.8 14 18.6 15.5M20.6 8.5C22.2 10.7 22.2 14.9 20.6 17.2"
           stroke="var(--ico-ink)"
-          strokeWidth="0.85"
+          strokeWidth="1.1"
           strokeLinecap="round"
-          opacity="0.7"
+          opacity="0.78"
         />
       </symbol>
 
       <symbol id="ico-sound-off" viewBox="0 0 24 24" fill="none">
         <path
-          d="M12 4.5C8.8 4.5 7 7.2 7 11C7 14 5.8 15.5 4.8 16.8H19.2C18.2 15.5 17 14 17 11C17 7.2 15.2 4.5 12 4.5Z"
+          d="M14.2 5.2C14.8 4.2 15.8 3.6 17.5 3.8L18.8 4L17 6.8"
+          stroke="var(--ico-ink)"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.65"
+        />
+        <path
+          d="M14.2 5.2L10.8 9.2C7.8 9.4 5.2 11.7 5.2 14.8C5.2 17.9 7.6 20 10.6 20C13.6 20 15.6 17.5 15.4 14.1L17 6.8"
           stroke="var(--ico-ink)"
           strokeWidth="1.35"
           strokeLinejoin="round"
           opacity="0.65"
         />
-        <path
-          d="M10.2 17C10.4 18.1 11.1 19 12 19C12.9 19 13.6 18.1 13.8 17"
+        <circle
+          cx="10.2"
+          cy="14.9"
+          r="1.9"
           stroke="var(--ico-ink)"
-          strokeWidth="1.25"
-          strokeLinecap="round"
+          strokeWidth="1.1"
           opacity="0.65"
         />
         <path
           d="M4.5 19.5L19.5 4.5"
           stroke="#C83228"
-          strokeWidth="1.65"
+          strokeWidth="1.7"
           strokeLinecap="round"
         />
       </symbol>

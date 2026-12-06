@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
+import { organicAudio } from '../engine/organicAudio';
 import { CodexIcon } from './CodexIcons';
 import { MiniGiuseppeEye } from './MiniGiuseppeEye';
 
@@ -22,6 +23,12 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
       setStep(1);
     }
   }, [open]);
+
+  const switchStep = (next: 1 | 2) => {
+    organicAudio.init();
+    organicAudio.pageTurn();
+    setStep(next);
+  };
 
   return (
     <AnimatePresence>
@@ -62,7 +69,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                 role="tab"
                 aria-selected={step === 1}
                 className={`onb-step-pill${step === 1 ? ' is-active' : ''}`}
-                onClick={() => setStep(1)}
+                onClick={() => switchStep(1)}
               >
                 I · ¿Quién es Giuseppe?
               </button>
@@ -71,7 +78,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                 role="tab"
                 aria-selected={step === 2}
                 className={`onb-step-pill${step === 2 ? ' is-active' : ''}`}
-                onClick={() => setStep(2)}
+                onClick={() => switchStep(2)}
               >
                 II · Cómo jugar
               </button>
@@ -125,17 +132,42 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                   </div>
 
                   <p className="lead">
-                    Inspirado en el pintor renacentista <strong>Giuseppe Arcimboldo</strong>, quien
-                    componía retratos con frutas y hortalizas, la inteligencia artificial chilena de
-                    NotCo recrea alimentos usando moléculas del reino vegetal.
-                  </p>
-                  <p>
-                    Giuseppe analiza aroma, textura, color y emulsión para encontrar combinaciones
-                    inesperadas de plantas capaces de replicar sabores cotidianos sin origen animal.
+                    Como Arcimboldo retrataba con frutas, la IA chilena{' '}
+                    <strong>Giuseppe</strong> recrea alimentos cruzando moléculas vegetales.
                   </p>
 
+                  <div className="onb-flow-strip" aria-label="Flujo de Giuseppe">
+                    <div className="onb-flow-step">
+                      <CodexIcon name="ico-oculus" />
+                      <div>
+                        <strong>1. Lee moléculas</strong>
+                        <span>Aroma · Textura · Color</span>
+                      </div>
+                    </div>
+                    <span className="onb-flow-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <div className="onb-flow-step">
+                      <CodexIcon name="ico-alembic" />
+                      <div>
+                        <strong>2. Cruza plantas</strong>
+                        <span>Sinergias inesperadas</span>
+                      </div>
+                    </div>
+                    <span className="onb-flow-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <div className="onb-flow-step">
+                      <CodexIcon name="ico-laurel" />
+                      <div>
+                        <strong>3. Cero animal</strong>
+                        <span>Mismo perfil sensorial</span>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="modal-actions">
-                    <button type="button" className="cta" onClick={() => setStep(2)}>
+                    <button type="button" className="cta" onClick={() => switchStep(2)}>
                       <CodexIcon name="ico-quill" />
                       <span>Cómo jugar →</span>
                     </button>
@@ -156,10 +188,6 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                   <h2 id="onbTitle">
                     Cómo sintetizar una <em>fórmula</em>
                   </h2>
-                  <p>
-                    En cada lámina deberás descubrir qué parejas vegetales replican el perfil molecular
-                    de un alimento clásico y llevarlas ante Giuseppe.
-                  </p>
 
                   <div className="onb-steps" aria-label="Cómo jugar">
                     <div className="onb-card">
@@ -194,7 +222,7 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                       </div>
                       <div className="onb-title">1. Une parejas afines</div>
                       <div className="onb-desc">
-                        Arrastra dos ingredientes compatibles para sellar su vínculo.
+                        Arrastra dos plantas compatibles para sellarlas.
                       </div>
                     </div>
 
@@ -226,9 +254,9 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                         </div>
                         <MiniGiuseppeEye size={56} happyLoop />
                       </div>
-                      <div className="onb-title">2. Lleva a Giuseppe</div>
+                      <div className="onb-title">2. Integra en Giuseppe</div>
                       <div className="onb-desc">
-                        Acerca cada pareja sellada al ojo central para sintetizar.
+                        Lleva cada pareja sellada al ojo central.
                       </div>
                     </div>
 
@@ -247,19 +275,21 @@ export function OnboardingModal({ open, onStart }: OnboardingModalProps) {
                           })}
                         </div>
                       </div>
-                      <div className="onb-title">3. Archiva las 4 láminas</div>
+                      <div className="onb-title">3. Completa el herbario</div>
                       <div className="onb-desc">
-                        Completa NotMilk, NotMayo, NotBurger y NotChicken o prueba Lab Libre.
+                        Resuelve las 4 recetas o explora Lab Libre.
                       </div>
                     </div>
                   </div>
 
-                  <div className="onb-tip-strip">
-                    5 ingredientes en mesa (1 es distractor) · Toca cualquiera para ver su función · Usa Pista en 2 niveles si la necesitas.
+                  <div className="onb-micro-badges">
+                    <span className="onb-micro-badge">5 plantas · 1 distractor</span>
+                    <span className="onb-micro-badge">Toque rápido = molécula</span>
+                    <span className="onb-micro-badge">Pista en 2 pasos</span>
                   </div>
 
                   <div className="modal-actions">
-                    <button type="button" className="cta secondary" onClick={() => setStep(1)}>
+                    <button type="button" className="cta secondary" onClick={() => switchStep(1)}>
                       <span>← Quién es Giuseppe</span>
                     </button>
                     <button type="button" className="cta" id="startBtn" onClick={onStart}>

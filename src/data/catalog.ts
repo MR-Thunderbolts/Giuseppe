@@ -11,99 +11,112 @@ import type {
 export const ROMAN_NUMS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'] as const;
 
 export const DIDACTIC_NOTE =
-  '*Estimaciones referenciales frente al alimento de origen animal. Fórmulas simplificadas con fines educativos.';
+  '*Valores referenciales frente al alimento animal. Fórmulas simplificadas con fines educativos.';
 
 export const CUTOUT_META: Record<IngredientKey, IngredientMeta> = {
   pina: {
     name: 'Piña',
     sub: 'Aroma frutal',
     latin: 'Ananas comosus',
+    molecule: 'Ésteres volátiles',
     category: 'aroma',
-    why: 'Aporta ésteres y compuestos volátiles frutales que, equilibrados con notas herbales, evocan matices lácteos.',
+    why: 'Sus ésteres frutales, equilibrados con notas herbales, evocan el aroma de la leche.',
   },
   repollo: {
     name: 'Repollo',
     sub: 'Aroma herbal',
     latin: 'Brassica oleracea',
+    molecule: 'Azufres suaves',
     category: 'aroma',
-    why: 'Sus compuestos azufrados suaves redondean las notas frutales para aproximarse al perfil aromático de la leche.',
+    why: 'Redondea las notas dulces frutales para completar el perfil aromático lácteo.',
   },
   almendra: {
     name: 'Almendra',
     sub: 'Fruto seco clásico',
     latin: 'Prunus dulcis',
+    molecule: 'Nota de fruto seco',
     category: 'distractor',
-    why: 'Es el sustituto vegetal tradicional de la leche, pero NotMilk optó por combinaciones menos evidentes para replicar sabor lácteo.',
+    why: 'Alternativa tradicional, pero su sabor a fruto seco se aleja de la leche vacuna.',
   },
   arveja: {
     name: 'Arveja',
     sub: 'Proteína vegetal',
     latin: 'Pisum sativum',
+    molecule: 'Proteína globular',
     category: 'proteina',
-    why: 'Su proteína aporta cuerpo, opacidad y capacidad de estructurar redes tanto en emulsiones líquidas como en textura cárnica.',
+    why: 'Estructura redes proteicas que dan cuerpo cremoso o mordida firme.',
   },
   girasol: {
     name: 'Girasol',
     sub: 'Grasa vegetal',
     latin: 'Helianthus annuus',
+    molecule: 'Lípidos neutros',
     category: 'grasa',
-    why: 'Provee lípidos neutros en gotículas finas que entregan cremosidad y sensación en boca similar a la grasa animal.',
+    why: 'Microgotas de grasa vegetal que aportan suavidad, opacidad y brillo en boca.',
   },
   cacao: {
     name: 'Cacao',
     sub: 'Pigmento y tueste',
     latin: 'Theobroma cacao',
+    molecule: 'Polifenoles de tueste',
     category: 'pigmento',
-    why: 'Brinda tonos tostados profundos y notas amargas calibradas para emular el dorado de una hamburguesa a la parrilla.',
+    why: 'Aporta tonos dorados profundos y notas tostadas al sellar en parrilla.',
   },
   durazno: {
     name: 'Durazno',
     sub: 'Ésteres aromáticos',
     latin: 'Prunus persica',
+    molecule: 'Lactonas cálidas',
     category: 'aroma',
-    why: 'Contiene ésteres cálidos que, en dosis sutiles junto a notas dulces de cereal, ayudan a recrear el aroma de ave cocida.',
+    why: 'Sus lactonas aromáticas sutiles sugieren el perfume cálido del ave cocida.',
   },
   garbanzo: {
     name: 'Garbanzo',
     sub: 'Aquafaba y proteína',
     latin: 'Cicer arietinum',
+    molecule: 'Aquafaba · Saponinas',
     category: 'emulsionante',
-    why: 'Sus proteínas y saponinas actúan como agente emulsionante capaz de unir agua y aceite de forma similar al huevo.',
+    why: 'Sus proteínas rodean gotas de grasa y emulsionan sin usar yema de huevo.',
   },
   limon: {
     name: 'Limón',
     sub: 'Acidez cítrica',
     latin: 'Citrus limon',
+    molecule: 'Ácido cítrico (pH)',
     category: 'acidez',
-    why: 'Regula el pH, aporta frescura brillante y favorece la estabilidad microbiológica y de textura de la emulsión.',
+    why: 'Ajusta el pH, realza el brillo y estabiliza la emulsión cremosa.',
   },
   mostaza: {
     name: 'Mostaza',
     sub: 'Semilla emulsionante',
     latin: 'Sinapis alba',
+    molecule: 'Mucílago natural',
     category: 'emulsionante',
-    why: 'Su mucílago y sabor característico ayudan a estabilizar la fase grasa e hídrica con el perfil clásico de mayonesa.',
+    why: 'Su cubierta vegetal espesa la fase acuosa y fija el carácter clásico.',
   },
   bambu: {
     name: 'Bambú',
     sub: 'Fibra estructural',
     latin: 'Bambusa vulgaris',
+    molecule: 'Celulosa fibrosa',
     category: 'fibra',
-    why: 'Sus fibras insolubles retienen humedad al cocinarse y aportan la mordida fibrosa que imita tejidos animales.',
+    why: 'Retiene jugos al calentarse y recrea la resistencia fibrosa al masticar.',
   },
   espinaca: {
     name: 'Espinaca',
     sub: 'Pigmento botánico',
     latin: 'Spinacia oleracea',
+    molecule: 'Clorofila térmica',
     category: 'pigmento',
-    why: 'Aporta pigmentos clorofílicos que contrarrestan matices rojizos y estabilizan el tono café al cocinar la mezcla.',
+    why: 'Equilibra el tono rojizo y logra un dorado natural al cocinar.',
   },
   choclo: {
     name: 'Choclo',
     sub: 'Perfil dulce',
     latin: 'Zea mays',
+    molecule: 'Almidón y dulzor',
     category: 'aroma',
-    why: 'Su dulzor suave y notas tostadas complementan los ésteres frutales para construir un perfil aromático cercano al pollo.',
+    why: 'Su dulzor suave redondea las lactonas frutales del perfil de ave.',
   },
 };
 
@@ -120,7 +133,12 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     latin: 'Ananas comosus + Brassica oleracea',
     formula: 'Piña + Repollo + Arveja + Girasol',
     target: 'Leche vegetal sin vaca',
-    hook: 'Giuseppe identificó que extractos de piña y repollo combinados evocan notas aromáticas lácteas, mientras arveja y girasol construyen la emulsión cremosa de NotMilk.',
+    hook: 'Piña + repollo recrean el aroma lácteo; arveja + girasol dan emulsión cremosa.',
+    sensoryProfile: [
+      { label: 'Aroma lácteo', pct: 99 },
+      { label: 'Cremosidad', pct: 100 },
+      { label: 'Opacidad blanca', pct: 99 },
+    ],
     stats: [
       { ico: 'ico-dewdrop', val: '-92%', lbl: 'Agua est.*' },
       { ico: 'ico-zephyr', val: '-74%', lbl: 'CO₂ est.*' },
@@ -133,9 +151,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Notas lácteas',
         resLabel: 'Aroma lácteo',
         title: 'Piña × Repollo',
-        hintConcept: '«Para el aroma lácteo, cruza dos perfiles olfativos inesperados: una fruta tropical y una crucífera.»',
-        quote: '«¿Piña y repollo para evocar el aroma de la leche? Sinergia sellada.»',
-        sub: 'Sus compuestos aromáticos en conjunto se acercan al perfil sensorial lácteo.',
+        moleculeBridge: 'Ésteres frutales + azufres suaves',
+        hintConcept: '«Cruza dos aromas inesperados: fruta tropical con una crucífera.»',
+        quote: '«Piña y repollo evocan juntas el perfil aromático de la leche.»',
+        sub: 'Sus compuestos volátiles convergen en notas lácteas limpias.',
       },
       cuerpo: {
         a: 'arveja',
@@ -143,9 +162,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Cuerpo cremoso',
         resLabel: 'Emulsión',
         title: 'Arveja × Girasol',
-        hintConcept: '«Para el cuerpo cremoso, combina una proteína de leguminosa con una fuente de lípidos vegetales.»',
-        quote: '«Proteína de arveja + aceite de girasol: emulsión estable y cremosa.»',
-        sub: 'Aporta la opacidad, cuerpo y textura sedosa en boca.',
+        moleculeBridge: 'Proteína globular + lípidos neutros',
+        hintConcept: '«Une proteína de leguminosa con grasa vegetal para dar cuerpo.»',
+        quote: '«Proteína de arveja + girasol: emulsión estable y sedosa.»',
+        sub: 'Reproduce la opacidad y sensación grasa en boca.',
       },
     },
     nodes: [
@@ -156,7 +176,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
       { id: 'almendra', fig: 'Fig. V', pair: 'distractor', role: 'distractor', homeAng: 90, slotAng: 90 },
     ],
     distractorQuote:
-      '«¿Almendra para imitar leche? Clásico humano. Giuseppe busca sinergias menos evidentes.»',
+      '«¿Almendra? Opción evidente; Giuseppe busca combinaciones menos obvias.»',
   },
 
   notmayo: {
@@ -171,7 +191,12 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     latin: 'Cicer arietinum + Sinapis alba',
     formula: 'Garbanzo + Girasol + Limón + Mostaza',
     target: 'Mayonesa cremosa sin huevo',
-    hook: 'Para reemplazar la función de la yema del huevo sin perder estabilidad ni brillo, NotCo combina garbanzo con aceite de girasol, limón y semilla de mostaza.',
+    hook: 'Aquafaba de garbanzo sustituye la yema junto a girasol, limón y mostaza.',
+    sensoryProfile: [
+      { label: 'Emulsión densa', pct: 100 },
+      { label: 'Acidez equilibrada', pct: 99 },
+      { label: 'Brillo y untuosidad', pct: 99 },
+    ],
     stats: [
       { ico: 'ico-laurel', val: '100%', lbl: 'Origen vegetal*' },
       { ico: 'ico-zephyr', val: '-77%', lbl: 'CO₂ est.*' },
@@ -184,9 +209,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Emulsión base',
         resLabel: 'Aquafaba',
         title: 'Garbanzo × Girasol',
-        hintConcept: '«Para crear la emulsión base, une el emulsionante del garbanzo con el aceite neutro de una flor.»',
-        quote: '«El garbanzo dispersa el aceite de girasol de forma similar a la yema de huevo.»',
-        sub: 'Crea una emulsión densa y estable 100% de origen vegetal.',
+        moleculeBridge: 'Aquafaba (saponinas) + lípidos',
+        hintConcept: '«Une el emulsionante del garbanzo con aceite neutro vegetal.»',
+        quote: '«El garbanzo dispersa el girasol igual que la yema de huevo.»',
+        sub: 'Sella gotas grasas en una crema densa y estable.',
       },
       acidez: {
         a: 'limon',
@@ -194,9 +220,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Acidez y brillo',
         resLabel: 'Estabilidad',
         title: 'Limón × Mostaza',
-        hintConcept: '«Para equilibrar acidez y firmeza, junta el cítrico con la semilla emulsionante.»',
-        quote: '«Acidez cítrica y semilla de mostaza: brillo, carácter y emulsión firme.»',
-        sub: 'Sella el balance ácido y la textura característica de NotMayo.',
+        moleculeBridge: 'Ácido cítrico (pH) + mucílago',
+        hintConcept: '«Combina el cítrico que ajusta el pH con la semilla emulsionante.»',
+        quote: '«Acidez cítrica y mostaza: brillo, carácter y emulsión firme.»',
+        sub: 'Equilibra el pH y la textura clásica en boca.',
       },
     },
     nodes: [
@@ -207,7 +234,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
       { id: 'cacao', fig: 'Fig. V', pair: 'distractor', role: 'distractor', homeAng: 90, slotAng: 90 },
     ],
     distractorQuote:
-      '«¿Cacao en la mayonesa? Ese ingrediente pertenece al tueste de NotBurger.»',
+      '«¿Cacao en mayonesa? Pertenece al tueste térmico de NotBurger.»',
   },
 
   notburger: {
@@ -222,7 +249,12 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     latin: 'Theobroma cacao + Spinacia oleracea',
     formula: 'Cacao + Espinaca + Arveja + Bambú',
     target: 'Burger jugosa sin vaca',
-    hook: 'Una combinación calibrada de cacao y espinaca emula el tono tostado al cocinar, mientras la proteína de arveja y la fibra de bambú replican la mordida jugosa.',
+    hook: 'Cacao + espinaca emulan el dorado al calor sobre arveja y fibra de bambú.',
+    sensoryProfile: [
+      { label: 'Mordida fibrosa', pct: 99 },
+      { label: 'Tono de parrilla', pct: 98 },
+      { label: 'Jugosidad térmica', pct: 100 },
+    ],
     stats: [
       { ico: 'ico-dewdrop', val: '-87%', lbl: 'Agua est.*' },
       { ico: 'ico-laurel', val: '0%', lbl: 'Carne animal*' },
@@ -235,9 +267,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Tono de parrilla',
         resLabel: 'Color y tueste',
         title: 'Cacao × Espinaca',
-        hintConcept: '«Para el tono de parrilla al sellar, combina los dos pigmentos botánicos de la mesa.»',
-        quote: '«¿Cacao y espinaca en una burger? Juntos equilibran el color tostado.»',
-        sub: 'Aportan respuesta cromática natural al calor sin colorantes sintéticos.',
+        moleculeBridge: 'Polifenoles de tueste + clorofila',
+        hintConcept: '«Junta los dos pigmentos botánicos que doran al calor.»',
+        quote: '«Cacao y espinaca calibran el color tostado natural al cocinar.»',
+        sub: 'Respuesta cromática al calor sin colorantes sintéticos.',
       },
       jugosidad: {
         a: 'arveja',
@@ -245,9 +278,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Mordida fibrosa',
         resLabel: 'Fibra',
         title: 'Arveja × Bambú',
-        hintConcept: '«Para la mordida fibrosa, cruza la proteína de arveja con una fibra vegetal.»',
-        quote: '«Proteína de arveja y fibra de bambú: estructura firme y mordida jugosa.»',
-        sub: 'Retiene humedad durante la cocción y emula textura muscular.',
+        moleculeBridge: 'Proteína firme + celulosa fibrosa',
+        hintConcept: '«Cruza proteína de arveja con fibra estructural de bambú.»',
+        quote: '«Arveja y bambú: red proteica firme y mordida jugosa.»',
+        sub: 'Retiene jugos al sellar e imita fibras cárnicas.',
       },
     },
     nodes: [
@@ -258,7 +292,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
       { id: 'durazno', fig: 'Fig. V', pair: 'distractor', role: 'distractor', homeAng: 90, slotAng: 90 },
     ],
     distractorQuote:
-      '«El durazno se reserva para matices aromáticos de ave en NotChicken, no para carne a la parrilla.»',
+      '«El durazno aporta notas suaves de ave en NotChicken, no de parrilla.»',
   },
 
   notchicken: {
@@ -273,7 +307,12 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     latin: 'Prunus persica + Zea mays',
     formula: 'Durazno + Choclo + Garbanzo + Bambú',
     target: 'Pollo crujiente 100% vegetal',
-    hook: 'Giuseppe detectó que los ésteres del durazno junto al dulzor del choclo sugieren notas suaves de ave cocida sobre una matriz fibrosa de garbanzo y bambú.',
+    hook: 'Durazno + choclo sugieren aroma de ave sobre matriz fibrosa de garbanzo y bambú.',
+    sensoryProfile: [
+      { label: 'Aroma ave cocida', pct: 99 },
+      { label: 'Fibra laminar', pct: 99 },
+      { label: 'Suculencia tierna', pct: 100 },
+    ],
     stats: [
       { ico: 'ico-dewdrop', val: '-86%', lbl: 'Agua est.*' },
       { ico: 'ico-laurel', val: '0%', lbl: 'Pollo animal*' },
@@ -286,9 +325,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Aroma cálido',
         resLabel: 'Perfil ave',
         title: 'Durazno × Choclo',
-        hintConcept: '«Para el aroma cálido, junta los dos ingredientes enfocados en notas aromáticas y dulzor.»',
-        quote: '«¿Perfil de ave usando durazno y choclo? Vínculo confirmado.»',
-        sub: 'Sus compuestos volátiles aportan calidez aromática sin sabor frutal dominante.',
+        moleculeBridge: 'Lactonas cálidas + almidón dulce',
+        hintConcept: '«Une la fruta aromática con el grano de perfil dulce.»',
+        quote: '«Durazno y choclo recrean notas cálidas de ave cocida.»',
+        sub: 'Volátiles sutiles sin dulzor frutal dominante.',
       },
       textura: {
         a: 'garbanzo',
@@ -296,9 +336,10 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
         axisLabel: 'Fibra tierna',
         resLabel: 'Fibra tierna',
         title: 'Garbanzo × Bambú',
-        hintConcept: '«Para la textura fibrosa y jugosa, cruza la leguminosa con la fibra de bambú.»',
-        quote: '«Garbanzo y fibra de bambú: desmenuzado tierno y suculento.»',
-        sub: 'Reproduce la elasticidad y mordida laminar característica del pollo.',
+        moleculeBridge: 'Proteína cohesiva + celulosa',
+        hintConcept: '«Cruza leguminosa proteica con fibra vegetal estructural.»',
+        quote: '«Garbanzo y bambú: desmenuzado tierno y elástico.»',
+        sub: 'Reproduce la mordida laminar característica del pollo.',
       },
     },
     nodes: [
@@ -309,7 +350,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
       { id: 'cacao', fig: 'Fig. V', pair: 'distractor', role: 'distractor', homeAng: 90, slotAng: 90 },
     ],
     distractorQuote:
-      '«El cacao oscurecería la fórmula blanca: ese ingrediente pertenece a NotBurger.»',
+      '«El cacao oscurecería esta fórmula blanca: pertenece a NotBurger.»',
   },
 };
 
@@ -341,8 +382,10 @@ export const LAB_PAIRINGS: LabPairing[] = [
     axisLabel: 'Aroma lácteo',
     resLabel: 'Notas lácteas',
     title: 'Piña × Repollo',
-    quote: '«Sinergia NotMilk: notas lácteas desde dos plantas inesperadas.»',
-    sub: 'Aroma lácteo construido a partir de fruta tropical y crucífera.',
+    moleculeBridge: 'Ésteres + azufres suaves',
+    skuOrigin: 'NotMilk',
+    quote: '«Sinergia NotMilk: aroma lácteo desde dos plantas inesperadas.»',
+    sub: 'Fruta tropical y crucífera convergen en notas lácteas.',
   },
   {
     key: 'lab_aquafaba',
@@ -351,8 +394,10 @@ export const LAB_PAIRINGS: LabPairing[] = [
     axisLabel: 'Emulsión',
     resLabel: 'Aquafaba',
     title: 'Garbanzo × Girasol',
-    quote: '«Sinergia NotMayo: emulsión estable sin huevo.»',
-    sub: 'El garbanzo liga el aceite de girasol con suavidad cremosa.',
+    moleculeBridge: 'Aquafaba + lípidos neutros',
+    skuOrigin: 'NotMayo',
+    quote: '«Sinergia NotMayo: emulsión cremosa estable sin huevo.»',
+    sub: 'Saponinas de garbanzo rodean microgotas de aceite.',
   },
   {
     key: 'lab_dorado',
@@ -361,8 +406,10 @@ export const LAB_PAIRINGS: LabPairing[] = [
     axisLabel: 'Tueste visual',
     resLabel: 'Color y tueste',
     title: 'Cacao × Espinaca',
+    moleculeBridge: 'Polifenoles + clorofila',
+    skuOrigin: 'NotBurger',
     quote: '«Sinergia NotBurger: tono tostado y matiz de parrilla.»',
-    sub: 'Equilibrio cromático calibrado para dorar al cocinar.',
+    sub: 'Balance de pigmentos vegetales al sellar con calor.',
   },
   {
     key: 'lab_ave',
@@ -371,45 +418,61 @@ export const LAB_PAIRINGS: LabPairing[] = [
     axisLabel: 'Perfil ave',
     resLabel: 'Perfil ave',
     title: 'Durazno × Choclo',
+    moleculeBridge: 'Lactonas + almidón dulce',
+    skuOrigin: 'NotChicken',
     quote: '«Sinergia NotChicken: perfil aromático suave de ave.»',
-    sub: 'Ésteres frutales y dulzor suave que sugieren pollo cocido.',
+    sub: 'Ésteres y dulzor suave evocan ave cocida.',
   },
 ];
 
 export const HOW_GIUSEPPE_STEPS: HowGiuseppeStep[] = [
   {
     num: 'I',
-    title: 'Mapa molecular objetivo',
-    desc: 'Antes de buscar plantas, Giuseppe analiza el alimento animal por moléculas: qué compuestos generan su aroma, su brillo, su emulsión y su mordida.',
+    badge: 'Análisis',
+    icon: 'ico-oculus',
+    title: 'Escaneo molecular',
+    desc: 'Descompone leche, huevo o carne en moléculas de aroma, textura y color.',
   },
   {
     num: 'II',
-    title: 'Cruce del reino vegetal',
-    desc: 'Compara miles de perfiles químicos de frutas, legumbres, semillas y verduras para proponer combinaciones inéditas capaces de imitar cada función.',
+    badge: 'Algoritmo',
+    icon: 'ico-alembic',
+    title: 'Cruce botánico',
+    desc: 'Cruza miles de plantas para hallar parejas inesperadas con esa misma firma.',
   },
   {
     num: 'III',
-    title: 'Validación con chefs humanos',
-    desc: 'Cada propuesta del algoritmo pasa a cocina experimental: cocineros y científicos prueban sabor y textura real y retroalimentan el modelo.',
+    badge: 'Cocina',
+    icon: 'ico-quill',
+    title: 'Prueba sensorial',
+    desc: 'Chefs y científicos degustan cada fórmula y entrenan la IA.',
   },
 ];
 
 export const GLOSSARY_ITEMS: GlossaryItem[] = [
   {
     term: 'Emulsión',
-    def: 'Mezcla estable entre agua y grasa que normalmente no se unirían. En NotMayo y NotMilk reemplaza la cremosidad de grasas animales.',
+    formula: 'Agua + Lípidos + Proteína',
+    examples: ['arveja', 'girasol'],
+    def: 'Unión estable de agua y grasa que recrea cremosidad animal sin cortarse.',
   },
   {
     term: 'Aquafaba',
-    def: 'Fracción proteica del agua de cocción del garbanzo. Sus moléculas rodean las gotitas de aceite igual que las proteínas del huevo.',
+    formula: 'Proteína de garbanzo ≈ Yema',
+    examples: ['garbanzo', 'mostaza'],
+    def: 'Fracción soluble del garbanzo que envuelve gotas grasas igual que el huevo.',
   },
   {
-    term: 'Ésteres volátiles',
-    def: 'Moléculas aromáticas ligeras presentes en frutas y plantas. Combinadas con precisión crean aromas distintos a los de cada ingrediente por separado.',
+    term: 'Ésteres y lactonas',
+    formula: 'Fruta + Vegetal = Nuevo aroma',
+    examples: ['pina', 'durazno'],
+    def: 'Moléculas volátiles que combinadas evocan leche o ave sin sabor frutal.',
   },
   {
-    term: 'Fibra estructural',
-    def: 'Fibras vegetales (como las del bambú) que retienen agua al calentarse y aportan resistencia fibrosa al masticar.',
+    term: 'Matriz fibrosa y tueste',
+    formula: 'Celulosa + Pigmentos térmicos',
+    examples: ['bambu', 'cacao'],
+    def: 'Fibras que retienen jugo y pigmentos vegetales que doran al calor.',
   },
 ];
 
@@ -418,14 +481,16 @@ export function explainMismatch(
   bId: IngredientKey,
   isDistractor: boolean,
   prodKey: ProductKey
-): { quote: string; sub: string } {
+): { quote: string; sub: string; pills: string[] } {
   const a = CUTOUT_META[aId];
   const b = CUTOUT_META[bId];
+  const pills = [`${a.name}: ${a.molecule}`, `${b.name}: ${b.molecule}`];
 
   if (isDistractor) {
     return {
       quote: PRODUCTS[prodKey].distractorQuote,
-      sub: 'Tip: cada lámina trae 1 ingrediente distractor para desafiar tu intuición.',
+      sub: 'Tip: cada lámina oculta 1 distractor para desafiar tu intuición.',
+      pills,
     };
   }
 
@@ -433,26 +498,36 @@ export function explainMismatch(
 
   if (a.category === 'aroma' && b.category === 'aroma') {
     return {
-      quote: `«${a.name} y ${b.name} aportan aroma, pero pertenecen a perfiles sensoriales de recetas distintas.»`,
-      sub: 'En Lab Libre busca qué par comparte aroma dentro de una misma lámina.',
+      quote: `«${a.name} y ${b.name} pertenecen a recetas aromáticas distintas.»`,
+      sub: 'Busca parejas que construyan un mismo perfil sensorial.',
+      pills,
     };
   }
-  if (pairCats.has('aroma') && (pairCats.has('proteina') || pairCats.has('grasa') || pairCats.has('emulsionante'))) {
+  if (
+    pairCats.has('aroma') &&
+    (pairCats.has('proteina') || pairCats.has('grasa') || pairCats.has('emulsionante'))
+  ) {
     return {
-      quote: `«${a.name} (${a.sub.toLowerCase()}) y ${b.name} (${b.sub.toLowerCase()}) trabajan en ejes distintos de la fórmula.»`,
-      sub: 'Giuseppe separa el eje aromático del eje de cuerpo o emulsión antes de integrarlos.',
+      quote: `«${a.name} y ${b.name} actúan en ejes distintos de la fórmula.»`,
+      sub: 'Giuseppe separa aroma de cuerpo o emulsión antes de unirlos.',
+      pills,
     };
   }
-  if (pairCats.has('pigmento') && (pairCats.has('aroma') || pairCats.has('fibra') || pairCats.has('acidez'))) {
+  if (
+    pairCats.has('pigmento') &&
+    (pairCats.has('aroma') || pairCats.has('fibra') || pairCats.has('acidez'))
+  ) {
     return {
-      quote: `«${a.name} (${a.sub.toLowerCase()}) no equilibra el eje de ${b.name} (${b.sub.toLowerCase()}).»`,
-      sub: 'Los pigmentos de tueste se combinan entre sí para modular color y dorado.',
+      quote: `«El pigmento de tueste requiere su par cromático equivalente.»`,
+      sub: 'Une pigmentos botánicos entre sí para modular el dorado.',
+      pills,
     };
   }
 
   return {
-    quote: `«${a.name} (${a.sub.toLowerCase()}) y ${b.name} (${b.sub.toLowerCase()}) no convergen en este eje molecular.»`,
-    sub: 'Toca un ingrediente brevemente para leer su función antes de emparejar.',
+    quote: `«${a.name} y ${b.name} no convergen en el mismo eje molecular.»`,
+    sub: 'Toca brevemente una planta para ver su molécula clave.',
+    pills,
   };
 }
 

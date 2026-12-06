@@ -5,24 +5,102 @@ type WebkitWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
 
+export type AudioModeKey =
+  | 'notmilk'
+  | 'notmayo'
+  | 'notburger'
+  | 'notchicken'
+  | 'lab';
+
+type StringInstrument = 'lute' | 'theorbo' | 'virginal';
+
+interface ModePalette {
+  name: string;
+  bass: [number, number, number, number];
+  scale: [number, number, number, number, number, number, number, number];
+  chord: [number, number, number, number];
+  gambaRoot: number;
+  gambaFifth: number;
+}
+
+const MODE_PALETTES: Record<AudioModeKey, ModePalette> = {
+  notmilk: {
+    name: 'D Dorian',
+    bass: [146.83, 220.0, 174.61, 196.0],
+    scale: [293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33],
+    chord: [293.66, 349.23, 440.0, 587.33],
+    gambaRoot: 146.83,
+    gambaFifth: 220.0,
+  },
+  notmayo: {
+    name: 'G Mixolydian',
+    bass: [196.0, 146.83, 174.61, 196.0],
+    scale: [293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33],
+    chord: [196.0, 293.66, 392.0, 493.88],
+    gambaRoot: 196.0,
+    gambaFifth: 293.66,
+  },
+  notburger: {
+    name: 'A Aeolian',
+    bass: [110.0, 164.81, 146.83, 164.81],
+    scale: [220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0],
+    chord: [220.0, 261.63, 329.63, 440.0],
+    gambaRoot: 110.0,
+    gambaFifth: 164.81,
+  },
+  notchicken: {
+    name: 'F Lydian',
+    bass: [174.61, 130.81, 196.0, 174.61],
+    scale: [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25],
+    chord: [261.63, 349.23, 440.0, 523.25],
+    gambaRoot: 174.61,
+    gambaFifth: 261.63,
+  },
+  lab: {
+    name: 'C Dorian Ricercar',
+    bass: [130.81, 196.0, 146.83, 196.0],
+    scale: [261.63, 293.66, 329.63, 392.0, 440.0, 493.88, 523.25, 587.33],
+    chord: [261.63, 329.63, 392.0, 523.25],
+    gambaRoot: 130.81,
+    gambaFifth: 196.0,
+  },
+};
+
+const RICERCAR_MELODY = [0, 2, 4, -1, 3, 2, 4, -1, 5, 4, 2, -1, 4, 3, 1, -1] as const;
+
 class OrganicAudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private soundboard: BiquadFilterNode | null = null;
+  private ambientBus: GainNode | null = null;
   private reverb: ConvolverNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  private enabled = true;
+  private stringCache = new Map<string, AudioBuffer>();
 
-  private shim1: OscillatorNode | null = null;
-  private shim2: OscillatorNode | null = null;
-  private shim3: OscillatorNode | null = null;
-  private shimFilter: BiquadFilterNode | null = null;
-  private shimGain: GainNode | null = null;
-  private lfo: OscillatorNode | null = null;
-  private lfoGain: GainNode | null = null;
+  private enabled = true;
+  private mode: AudioModeKey = 'notmilk';
+  private modalDucked = false;
+
+  // Bowed Viola da Gamba proximity consort
+  private gambaOsc1: OscillatorNode | null = null;
+  private gambaOsc2: OscillatorNode | null = null;
+  private gambaOsc3: OscillatorNode | null = null;
+  private gambaFilter: BiquadFilterNode | null = null;
+  private gambaGain: GainNode | null = null;
+  private gambaLfo: OscillatorNode | null = null;
+  private gambaLfoGain: GainNode | null = null;
+
+  // Generative modal Renaissance pavane / ricercar scheduler
+  private ambientTimer: number | null = null;
+  private nextBeatTime = 0;
+  private beatStep = 0;
+  private barCount = 0;
+  private visListenerAttached = false;
 
   init(): void {
     if (this.ctx) {
       this.resume();
+      this.startAmbientScheduler();
       return;
     }
     try {
@@ -32,43 +110,103 @@ class OrganicAudioEngine {
 
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.enabled ? 0.85 : 0.0001;
+      this.master.gain.value = this.enabled ? 0.86 : 0.0001;
 
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -15;
-      comp.ratio.value = 3;
+      comp.threshold.value = -16;
+      comp.knee.value = 12;
+      comp.ratio.value = 2.8;
+      comp.attack.value = 0.015;
+      comp.release.value = 0.25;
       this.master.connect(comp);
       comp.connect(this.ctx.destination);
 
-      const len = Math.floor(this.ctx.sampleRate * 1.4);
-      const ir = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+      // Stone-and-wood Renaissance chamber reverb (1.85s) with discrete early reflections + lowpass damping
+      const sr = this.ctx.sampleRate;
+      const len = Math.floor(sr * 1.85);
+      const ir = this.ctx.createBuffer(2, len, sr);
+      const earlyMs = [0.017, 0.033, 0.054, 0.079];
       for (let ch = 0; ch < 2; ch++) {
         const d = ir.getChannelData(ch);
+        let lp = 0;
         for (let i = 0; i < len; i++) {
-          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5) * 0.22;
+          const white = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.35) * 0.24;
+          lp = lp * 0.72 + white * 0.28;
+          d[i] = lp;
         }
+        earlyMs.forEach((sec, idx) => {
+          const pos = Math.min(len - 1, Math.floor((sec + ch * 0.0025) * sr));
+          d[pos] += (ch === 0 ? 1 : -0.9) * (0.28 - idx * 0.05);
+        });
       }
       this.reverb = this.ctx.createConvolver();
       this.reverb.buffer = ir;
       const revGain = this.ctx.createGain();
-      revGain.gain.value = 0.25;
+      revGain.gain.value = 0.34;
       this.reverb.connect(revGain);
       revGain.connect(this.master);
 
-      this.noiseBuf = this.ctx.createBuffer(
-        1,
-        Math.floor(this.ctx.sampleRate * 0.09),
-        this.ctx.sampleRate
-      );
+      // Wooden lute/harpsichord soundboard bus (body warmth + rolled air)
+      const bodyLow = this.ctx.createBiquadFilter();
+      bodyLow.type = 'peaking';
+      bodyLow.frequency.value = 230;
+      bodyLow.Q.value = 1.1;
+      bodyLow.gain.value = 3.5;
+
+      const bodyMid = this.ctx.createBiquadFilter();
+      bodyMid.type = 'peaking';
+      bodyMid.frequency.value = 520;
+      bodyMid.Q.value = 1.2;
+      bodyMid.gain.value = 2.0;
+
+      this.soundboard = this.ctx.createBiquadFilter();
+      this.soundboard.type = 'lowpass';
+      this.soundboard.frequency.value = 4800;
+      this.soundboard.Q.value = 0.7;
+
+      bodyLow.connect(bodyMid);
+      bodyMid.connect(this.soundboard);
+      this.soundboard.connect(this.master);
+      this.soundboard.connect(this.reverb);
+      // Store entry node as soundboard? Connect callers to bodyLow via helper:
+      this.soundboardInput = bodyLow;
+
+      // Ambient chamber bus (auto-ducks under modals)
+      this.ambientBus = this.ctx.createGain();
+      this.ambientBus.gain.value = this.modalDucked ? 0.11 : 0.22;
+      this.ambientBus.connect(this.soundboardInput);
+
+      // Organic noise buffer for breath chiff, vellum whisper, & mortar foley
+      this.noiseBuf = this.ctx.createBuffer(1, Math.floor(sr * 0.16), sr);
       const nd = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < nd.length; i++) {
         nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
       }
 
-      this.setupShimmer();
+      this.setupGambaConsort();
+      this.attachVisibilityHandler();
+      this.startAmbientScheduler();
     } catch {
       this.ctx = null;
     }
+  }
+
+  private soundboardInput: BiquadFilterNode | null = null;
+
+  private attachVisibilityHandler(): void {
+    if (this.visListenerAttached || typeof document === 'undefined') return;
+    this.visListenerAttached = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') {
+          void this.ctx.suspend();
+        }
+      } else if (this.enabled) {
+        this.resume();
+        this.nextBeatTime = Math.max(this.nextBeatTime, this.ctx.currentTime + 0.08);
+      }
+    });
   }
 
   resume(): void {
@@ -77,58 +215,375 @@ class OrganicAudioEngine {
     }
   }
 
-  private setupShimmer(): void {
+  setMode(mode: AudioModeKey): void {
+    this.mode = mode;
+    if (this.ctx && this.gambaOsc1 && this.gambaOsc2 && this.gambaOsc3) {
+      const pal = MODE_PALETTES[mode];
+      const t = this.ctx.currentTime;
+      this.gambaOsc1.frequency.setTargetAtTime(pal.gambaRoot, t, 0.12);
+      this.gambaOsc2.frequency.setTargetAtTime(pal.gambaFifth, t, 0.12);
+      this.gambaOsc3.frequency.setTargetAtTime(pal.gambaRoot * 2, t, 0.12);
+    }
+  }
+
+  setModalDuck(ducked: boolean): void {
+    this.modalDucked = ducked;
+    if (this.ambientBus && this.ctx) {
+      this.ambientBus.gain.setTargetAtTime(
+        ducked ? 0.11 : 0.22,
+        this.ctx.currentTime,
+        0.18
+      );
+    }
+  }
+
+  private setupGambaConsort(): void {
     if (!this.ctx || !this.master || !this.reverb) return;
+    const pal = MODE_PALETTES[this.mode];
 
-    this.shim1 = this.ctx.createOscillator();
-    this.shim1.type = 'triangle';
-    this.shim1.frequency.value = 220;
+    this.gambaOsc1 = this.ctx.createOscillator();
+    this.gambaOsc1.type = 'sawtooth';
+    this.gambaOsc1.frequency.value = pal.gambaRoot;
 
-    this.shim2 = this.ctx.createOscillator();
-    this.shim2.type = 'sine';
-    this.shim2.frequency.value = 329.63;
+    this.gambaOsc2 = this.ctx.createOscillator();
+    this.gambaOsc2.type = 'triangle';
+    this.gambaOsc2.frequency.value = pal.gambaFifth;
 
-    this.shim3 = this.ctx.createOscillator();
-    this.shim3.type = 'sine';
-    this.shim3.frequency.value = 440;
+    this.gambaOsc3 = this.ctx.createOscillator();
+    this.gambaOsc3.type = 'sine';
+    this.gambaOsc3.frequency.value = pal.gambaRoot * 2;
 
-    this.shimFilter = this.ctx.createBiquadFilter();
-    this.shimFilter.type = 'lowpass';
-    this.shimFilter.frequency.value = 520;
-    this.shimFilter.Q.value = 1.4;
+    const bodyFormant = this.ctx.createBiquadFilter();
+    bodyFormant.type = 'peaking';
+    bodyFormant.frequency.value = 260;
+    bodyFormant.Q.value = 1.6;
+    bodyFormant.gain.value = 4.5;
 
-    this.shimGain = this.ctx.createGain();
-    this.shimGain.gain.value = 0.0001;
+    this.gambaFilter = this.ctx.createBiquadFilter();
+    this.gambaFilter.type = 'lowpass';
+    this.gambaFilter.frequency.value = 320;
+    this.gambaFilter.Q.value = 1.1;
+
+    this.gambaGain = this.ctx.createGain();
+    this.gambaGain.gain.value = 0.0001;
 
     const g1 = this.ctx.createGain();
-    g1.gain.value = 0.6;
+    g1.gain.value = 0.24;
     const g2 = this.ctx.createGain();
-    g2.gain.value = 0.34;
+    g2.gain.value = 0.36;
     const g3 = this.ctx.createGain();
-    g3.gain.value = 0.2;
+    g3.gain.value = 0.16;
 
-    this.shim1.connect(g1);
-    g1.connect(this.shimFilter);
-    this.shim2.connect(g2);
-    g2.connect(this.shimFilter);
-    this.shim3.connect(g3);
-    g3.connect(this.shimFilter);
+    this.gambaOsc1.connect(g1);
+    g1.connect(bodyFormant);
+    this.gambaOsc2.connect(g2);
+    g2.connect(bodyFormant);
+    this.gambaOsc3.connect(g3);
+    g3.connect(bodyFormant);
 
-    this.shimFilter.connect(this.shimGain);
-    this.shimGain.connect(this.master);
-    this.shimGain.connect(this.reverb);
+    bodyFormant.connect(this.gambaFilter);
+    this.gambaFilter.connect(this.gambaGain);
+    this.gambaGain.connect(this.master);
+    this.gambaGain.connect(this.reverb);
 
-    this.lfo = this.ctx.createOscillator();
-    this.lfo.frequency.value = 3.2;
-    this.lfoGain = this.ctx.createGain();
-    this.lfoGain.gain.value = 0;
-    this.lfo.connect(this.lfoGain);
-    this.lfoGain.connect(this.shimGain.gain);
+    // Subtle bow vibrato / tremor LFO
+    this.gambaLfo = this.ctx.createOscillator();
+    this.gambaLfo.frequency.value = 4.3;
+    this.gambaLfoGain = this.ctx.createGain();
+    this.gambaLfoGain.gain.value = 0;
+    this.gambaLfo.connect(this.gambaLfoGain);
+    this.gambaLfoGain.connect(this.gambaOsc1.detune);
+    this.gambaLfoGain.connect(this.gambaOsc2.detune);
 
-    this.shim1.start();
-    this.shim2.start();
-    this.shim3.start();
-    this.lfo.start();
+    this.gambaOsc1.start();
+    this.gambaOsc2.start();
+    this.gambaOsc3.start();
+    this.gambaLfo.start();
+  }
+
+  private getPluckedBuffer(
+    freq: number,
+    instrument: StringInstrument,
+    dur: number
+  ): AudioBuffer | null {
+    if (!this.ctx) return null;
+    const safeFreq = clamp(freq, 55, 2200);
+    const safeDur = clamp(dur, 0.18, 4.5);
+    const key = `${instrument}:${Math.round(safeFreq * 10)}:${safeDur.toFixed(1)}`;
+    const cached = this.stringCache.get(key);
+    if (cached) return cached;
+
+    const sr = this.ctx.sampleRate;
+    const total = Math.max(64, Math.floor(sr * safeDur));
+    const period = Math.max(8, Math.round(sr / safeFreq));
+    const buf = this.ctx.createBuffer(1, total, sr);
+    const data = buf.getChannelData(0);
+
+    const cfg =
+      instrument === 'theorbo'
+        ? { pickPos: 0.38, smoothPasses: 3, damp: 0.48, decay: 0.9978 }
+        : instrument === 'virginal'
+          ? { pickPos: 0.14, smoothPasses: 0, damp: 0.22, decay: 0.9955 }
+          : { pickPos: 0.28, smoothPasses: 2, damp: 0.42, decay: 0.9965 };
+
+    // Excitation burst shaped by pluck-position comb
+    const raw = new Float32Array(period);
+    for (let i = 0; i < period; i++) {
+      raw[i] = Math.random() * 2 - 1;
+    }
+    const combOffset = Math.max(1, Math.floor(period * cfg.pickPos));
+    for (let i = 0; i < period; i++) {
+      const delayed = i >= combOffset ? raw[i - combOffset] : 0;
+      data[i] = raw[i] - delayed * 0.72;
+    }
+    for (let p = 0; p < cfg.smoothPasses; p++) {
+      let prev = data[period - 1];
+      for (let i = 0; i < period; i++) {
+        const cur = data[i];
+        data[i] = 0.5 * cur + 0.5 * prev;
+        prev = cur;
+      }
+    }
+
+    // Two-point weighted waveguide decay loop
+    for (let i = period; i < total; i++) {
+      const a = data[i - period];
+      const b = data[i - period - 1 >= 0 ? i - period - 1 : i - period];
+      data[i] = cfg.decay * ((1 - cfg.damp) * a + cfg.damp * b);
+    }
+
+    // Peak normalize & click-free fade-in / tail fade-out
+    let maxAbs = 0.001;
+    for (let i = 0; i < total; i++) {
+      const av = Math.abs(data[i]);
+      if (av > maxAbs) maxAbs = av;
+    }
+    const norm = 0.9 / maxAbs;
+    const fadeIn = Math.min(total, Math.floor(sr * 0.004));
+    const fadeOut = Math.min(total, Math.floor(sr * 0.03));
+    for (let i = 0; i < total; i++) {
+      let env = norm;
+      if (i < fadeIn) env *= i / fadeIn;
+      if (i > total - fadeOut) env *= (total - i) / fadeOut;
+      data[i] *= env;
+    }
+
+    if (this.stringCache.size > 96) {
+      const oldest = this.stringCache.keys().next().value;
+      if (oldest) this.stringCache.delete(oldest);
+    }
+    this.stringCache.set(key, buf);
+    return buf;
+  }
+
+  private playInstrumentNote(
+    freq: number,
+    instrument: StringInstrument,
+    delay: number,
+    pan: number,
+    peak: number,
+    dur: number,
+    toAmbient = false
+  ): void {
+    if (!this.ctx || !this.master || !this.reverb || !this.soundboardInput) return;
+    const buf = this.getPluckedBuffer(freq, instrument, dur);
+    if (!buf) return;
+
+    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(clamp(peak, 0.001, 0.8), t);
+
+    const dest =
+      toAmbient && this.ambientBus ? this.ambientBus : this.soundboardInput;
+
+    src.connect(g);
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = clamp(pan, -0.85, 0.85);
+      g.connect(panner);
+      panner.connect(dest);
+    } else {
+      g.connect(dest);
+    }
+
+    src.start(t);
+    src.stop(t + dur + 0.04);
+  }
+
+  private playRecorder(
+    freq: number,
+    delay: number,
+    dur: number,
+    peak = 0.05,
+    pan = 0,
+    toAmbient = true
+  ): void {
+    if (!this.ctx || !this.soundboardInput) return;
+    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const safeFreq = clamp(freq, 180, 1400);
+
+    const fund = this.ctx.createOscillator();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(safeFreq * 0.992, t);
+    fund.frequency.exponentialRampToValueAtTime(safeFreq, t + 0.08);
+
+    const over = this.ctx.createOscillator();
+    over.type = 'triangle';
+    over.frequency.value = safeFreq * 2;
+
+    const og = this.ctx.createGain();
+    og.gain.value = 0.08;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1480;
+    lp.Q.value = 0.8;
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.11);
+    env.gain.setValueAtTime(peak * 0.88, t + Math.max(0.14, dur - 0.25));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    // Subtle Renaissance consort vibrato after attack
+    const vib = this.ctx.createOscillator();
+    vib.frequency.value = 4.6;
+    const vg = this.ctx.createGain();
+    vg.gain.setValueAtTime(0, t);
+    vg.gain.linearRampToValueAtTime(7, t + 0.22);
+    vib.connect(vg);
+    vg.connect(fund.detune);
+
+    fund.connect(lp);
+    over.connect(og);
+    og.connect(lp);
+    lp.connect(env);
+
+    const dest =
+      toAmbient && this.ambientBus ? this.ambientBus : this.soundboardInput;
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = clamp(pan, -0.7, 0.7);
+      env.connect(p);
+      p.connect(dest);
+    } else {
+      env.connect(dest);
+    }
+
+    // Soft wooden fipple breath onset
+    if (this.noiseBuf) {
+      const breath = this.ctx.createBufferSource();
+      breath.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1650;
+      bp.Q.value = 2.2;
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.linearRampToValueAtTime(peak * 0.45, t + 0.015);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+      breath.connect(bp);
+      bp.connect(bg);
+      bg.connect(dest);
+      breath.start(t);
+      breath.stop(t + 0.075);
+    }
+
+    fund.start(t);
+    over.start(t);
+    vib.start(t);
+    fund.stop(t + dur + 0.04);
+    over.stop(t + dur + 0.04);
+    vib.stop(t + dur + 0.04);
+  }
+
+  private startAmbientScheduler(): void {
+    if (this.ambientTimer !== null || !this.ctx) return;
+    this.nextBeatTime = this.ctx.currentTime + 0.14;
+    this.beatStep = 0;
+
+    const TACTUS = 0.86; // ~70 BPM stately Renaissance pavane pulse
+
+    this.ambientTimer = window.setInterval(() => {
+      if (!this.ctx || !this.enabled || document.hidden) return;
+      if (this.ctx.state !== 'running') return;
+
+      const lookAhead = this.ctx.currentTime + 0.48;
+      if (this.nextBeatTime < this.ctx.currentTime - 0.25) {
+        this.nextBeatTime = this.ctx.currentTime + 0.06;
+      }
+
+      while (this.nextBeatTime < lookAhead) {
+        const rel = this.nextBeatTime - this.ctx.currentTime;
+        const pal = MODE_PALETTES[this.mode];
+        const step = this.beatStep % 16;
+        const rubato = (Math.random() - 0.5) * 0.014;
+
+        // Theorbo root / fourth-bar pedal + gentle lute rolled dyad
+        if (step % 4 === 0) {
+          const bassIdx = Math.floor(step / 4) % 4;
+          const bassFreq = pal.bass[bassIdx];
+          this.playInstrumentNote(
+            bassFreq,
+            'theorbo',
+            rel,
+            -0.18,
+            0.22,
+            2.6,
+            true
+          );
+          const fifthIdx = (bassIdx + 2) % 4;
+          this.playInstrumentNote(
+            pal.chord[fifthIdx],
+            'lute',
+            rel + 0.055,
+            0.16,
+            0.13,
+            1.7,
+            true
+          );
+        }
+
+        // Lute ricercar melodic voice
+        const deg = RICERCAR_MELODY[step];
+        if (deg >= 0) {
+          const variation = this.barCount % 2 === 1 && step === 9 ? 1 : 0;
+          const noteFreq =
+            pal.scale[(deg + variation) % pal.scale.length];
+          this.playInstrumentNote(
+            noteFreq,
+            'lute',
+            rel + rubato,
+            step % 2 === 0 ? 0.22 : -0.14,
+            0.15,
+            1.5,
+            true
+          );
+        }
+
+        // Whisper-soft consort recorder phrase every other half-bar
+        if (step === 4 || (this.barCount % 2 === 1 && step === 12)) {
+          const recIdx = step === 4 ? 4 : 2;
+          this.playRecorder(
+            pal.scale[recIdx],
+            rel + 0.04,
+            1.65,
+            0.055,
+            -0.25,
+            true
+          );
+        }
+
+        this.beatStep++;
+        if (this.beatStep % 16 === 0) {
+          this.barCount++;
+        }
+        this.nextBeatTime += TACTUS;
+      }
+    }, 200);
   }
 
   setEnabled(on: boolean): void {
@@ -136,10 +591,13 @@ class OrganicAudioEngine {
     if (on) this.init();
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(
-        on ? 0.85 : 0.0001,
+        on ? 0.86 : 0.0001,
         this.ctx.currentTime,
-        0.05
+        0.06
       );
+    }
+    if (on && this.ctx) {
+      this.nextBeatTime = Math.max(this.nextBeatTime, this.ctx.currentTime + 0.1);
     }
   }
 
@@ -151,61 +609,99 @@ class OrganicAudioEngine {
     if (
       !this.ctx ||
       !this.enabled ||
-      !this.shimGain ||
-      !this.shimFilter ||
-      !this.lfoGain
+      !this.gambaGain ||
+      !this.gambaFilter ||
+      !this.gambaLfoGain
     ) {
       return;
     }
     const t = this.ctx.currentTime;
     if (active && prox > 0.08) {
       const p = clamp(prox, 0, 1);
-      this.shimGain.gain.setTargetAtTime(
-        0.0001 + 0.26 * Math.pow(p, 1.35),
+      this.gambaGain.gain.setTargetAtTime(
+        0.0001 + 0.15 * Math.pow(p, 1.3),
         t,
-        0.06
+        0.08
       );
-      this.shimFilter.frequency.setTargetAtTime(520 + p * 2500, t, 0.06);
-      this.lfoGain.gain.setTargetAtTime(0.03 * p, t, 0.08);
+      this.gambaFilter.frequency.setTargetAtTime(280 + p * 920, t, 0.07);
+      this.gambaLfoGain.gain.setTargetAtTime(14 * p, t, 0.1);
     } else {
-      this.shimGain.gain.setTargetAtTime(0.0001, t, 0.14);
-      this.lfoGain.gain.setTargetAtTime(0, t, 0.1);
+      this.gambaGain.gain.setTargetAtTime(0.0001, t, 0.14);
+      this.gambaLfoGain.gain.setTargetAtTime(0, t, 0.1);
     }
   }
 
   pickup(): void {
-    if (!this.ctx || !this.enabled || !this.master || !this.reverb) return;
+    if (!this.ctx || !this.enabled || !this.master) return;
     const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(195, t);
-    o.frequency.exponentialRampToValueAtTime(290, t + 0.045);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-    o.connect(g);
-    g.connect(this.master);
-    g.connect(this.reverb);
-    o.start(t);
-    o.stop(t + 0.085);
+    const pal = MODE_PALETTES[this.mode];
+    this.playInstrumentNote(pal.gambaRoot * 1.5, 'lute', 0, -0.08, 0.14, 0.35);
 
     if (this.noiseBuf) {
       const n = this.ctx.createBufferSource();
       n.buffer = this.noiseBuf;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 1750;
-      bp.Q.value = 1.6;
+      bp.frequency.value = 1100;
+      bp.Q.value = 1.1;
       const ng = this.ctx.createGain();
       ng.gain.setValueAtTime(0.0001, t);
-      ng.gain.linearRampToValueAtTime(0.08, t + 0.004);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      ng.gain.linearRampToValueAtTime(0.055, t + 0.004);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
       n.connect(bp);
       bp.connect(ng);
       ng.connect(this.master);
       n.start(t);
-      n.stop(t + 0.038);
+      n.stop(t + 0.042);
+    }
+  }
+
+  tapInspect(): void {
+    if (!this.ctx || !this.enabled || !this.master) return;
+    const t = this.ctx.currentTime;
+    const pal = MODE_PALETTES[this.mode];
+    this.playInstrumentNote(pal.scale[4], 'lute', 0, 0.1, 0.15, 0.9);
+    if (this.noiseBuf) {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 950;
+      bp.Q.value = 2.0;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.04, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      n.start(t);
+      n.stop(t + 0.032);
+    }
+  }
+
+  pageTurn(): void {
+    if (!this.ctx || !this.enabled || !this.master) return;
+    const t = this.ctx.currentTime;
+    const pal = MODE_PALETTES[this.mode];
+    this.playInstrumentNote(pal.scale[4], 'virginal', 0.015, 0.15, 0.07, 0.55);
+    if (this.noiseBuf) {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, t);
+      bp.frequency.exponentialRampToValueAtTime(880, t + 0.068);
+      bp.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.048, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      n.start(t);
+      n.stop(t + 0.085);
     }
   }
 
@@ -216,70 +712,75 @@ class OrganicAudioEngine {
     peak = 0.22,
     dur = 1.35
   ): void {
-    if (!this.ctx || !this.enabled || !this.master || !this.reverb) return;
-    const t = this.ctx.currentTime + delay;
-    const o1 = this.ctx.createOscillator();
-    const o2 = this.ctx.createOscillator();
-    o1.type = 'triangle';
-    o2.type = 'sine';
-    o1.frequency.setValueAtTime(freq * 1.004, t);
-    o1.frequency.exponentialRampToValueAtTime(freq, t + 0.025);
-    o2.frequency.setValueAtTime(freq * 2.0, t);
-
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 1.1;
-    lp.frequency.setValueAtTime(freq * 4.5, t);
-    lp.frequency.exponentialRampToValueAtTime(freq * 1.4, t + 0.35);
-
-    const g1 = this.ctx.createGain();
-    const g2 = this.ctx.createGain();
-    g1.gain.setValueAtTime(0.0001, t);
-    g1.gain.linearRampToValueAtTime(peak, t + 0.006);
-    g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    g2.gain.setValueAtTime(0.0001, t);
-    g2.gain.linearRampToValueAtTime(0.055, t + 0.004);
-    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-
-    o1.connect(g1);
-    g1.connect(lp);
-    o2.connect(g2);
-    g2.connect(lp);
-
-    if (typeof this.ctx.createStereoPanner === 'function') {
-      const out = this.ctx.createStereoPanner();
-      out.pan.value = pan;
-      out.connect(this.master);
-      out.connect(this.reverb);
-      lp.connect(out);
-    } else {
-      lp.connect(this.master);
-    }
-
-    o1.start(t);
-    o2.start(t);
-    o1.stop(t + dur + 0.05);
-    o2.stop(t + 0.22);
+    this.playInstrumentNote(freq, 'lute', delay, pan, peak, dur, false);
   }
 
   bondArpeggio(): void {
-    const pans = [-0.35, -0.12, 0.12, 0.35];
-    [293.66, 369.99, 440.0, 587.33].forEach((f, i) =>
-      this.pluck(f, i * 0.082, pans[i], 0.24 - i * 0.015)
+    if (!this.ctx || !this.enabled || !this.master || !this.reverb) return;
+    const t = this.ctx.currentTime;
+    // Soft beeswax-seal press thud
+    const o = this.ctx.createOscillator();
+    const wg = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(118, t);
+    o.frequency.exponentialRampToValueAtTime(68, t + 0.065);
+    wg.gain.setValueAtTime(0.0001, t);
+    wg.gain.linearRampToValueAtTime(0.14, t + 0.006);
+    wg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    o.connect(wg);
+    wg.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.1);
+
+    const pal = MODE_PALETTES[this.mode];
+    const pans = [-0.32, -0.1, 0.12, 0.34];
+    pal.chord.forEach((f, i) =>
+      this.playInstrumentNote(f, 'lute', i * 0.065, pans[i], 0.25 - i * 0.015, 1.55)
     );
   }
 
   eyeSynthesis(): void {
-    [329.63, 440.0, 493.88, 659.25, 739.99].forEach((f, i) =>
-      this.pluck(f, i * 0.07, (i - 2) * 0.2, 0.22, 1.6)
+    if (!this.ctx || !this.enabled) return;
+    const pal = MODE_PALETTES[this.mode];
+    [
+      pal.chord[0],
+      pal.chord[1],
+      pal.chord[2],
+      pal.chord[3],
+      pal.chord[1] * 2,
+    ].forEach((f, i) =>
+      this.playInstrumentNote(
+        f,
+        i >= 3 ? 'virginal' : 'lute',
+        i * 0.062,
+        (i - 2) * 0.18,
+        0.2,
+        1.75
+      )
     );
+    this.playRecorder(pal.chord[2], 0.09, 1.4, 0.065, 0, false);
   }
 
   climaxChord(): void {
     if (!this.ctx || !this.enabled) return;
-    [293.66, 369.99, 440.0, 554.37, 659.25, 880.0].forEach((f, i) => {
-      this.pluck(f, i * 0.1, (i / 5) * 1.2 - 0.6, 0.18, 4.2);
-    });
+    const pal = MODE_PALETTES[this.mode];
+    const root = pal.chord[0];
+    // Grand Renaissance Picardy-Third Consort Cadence (Theorbo + 5-course Lute + Virginal + Recorder)
+    this.playInstrumentNote(pal.gambaRoot, 'theorbo', 0, -0.22, 0.28, 3.6);
+    [root, root * 1.2599, root * 1.4983, root * 2, root * 2.5198].forEach(
+      (f, i) => {
+        this.playInstrumentNote(
+          f,
+          i >= 3 ? 'virginal' : 'lute',
+          0.08 + i * 0.095,
+          (i / 4) * 1.1 - 0.55,
+          0.2,
+          3.2
+        );
+      }
+    );
+    this.playRecorder(root * 2, 0.24, 2.2, 0.075, 0.18, false);
+    this.playRecorder(root * 2.5198, 0.36, 2.0, 0.06, -0.18, false);
   }
 
   mismatchWoodblock(): void {
@@ -287,53 +788,71 @@ class OrganicAudioEngine {
     const master = this.master;
     const reverb = this.reverb;
     const ctx = this.ctx;
-    [392.0, 329.63].forEach((freq, idx) => {
-      const t = ctx.currentTime + idx * 0.085;
+    // Acoustic walnut apothecary mortar double-knock + damped minor lute fifth
+    [310.0, 245.0].forEach((freq, idx) => {
+      const t = ctx.currentTime + idx * 0.088;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       const bp = ctx.createBiquadFilter();
       o.type = 'triangle';
       o.frequency.setValueAtTime(freq, t);
-      o.frequency.exponentialRampToValueAtTime(freq * 0.91, t + 0.055);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.88, t + 0.052);
       bp.type = 'bandpass';
-      bp.frequency.value = 520;
-      bp.Q.value = 1.6;
+      bp.frequency.value = 460;
+      bp.Q.value = 1.9;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.15, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.115);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.24 : 0.16, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
       o.connect(bp);
       bp.connect(g);
       g.connect(master);
       g.connect(reverb);
       o.start(t);
-      o.stop(t + 0.13);
+      o.stop(t + 0.125);
     });
+    const pal = MODE_PALETTES[this.mode];
+    this.playInstrumentNote(pal.gambaRoot * 1.5, 'lute', 0.02, -0.1, 0.11, 0.28);
   }
 
   shutterClick(): void {
     if (!this.ctx || !this.enabled || !this.noiseBuf || !this.master) return;
-    const t = this.ctx.currentTime;
-    const n = this.ctx.createBufferSource();
-    n.buffer = this.noiseBuf;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'bandpass';
-    hp.frequency.value = 2800;
-    hp.Q.value = 2.4;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.09, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
-    n.connect(hp);
-    hp.connect(g);
-    g.connect(this.master);
-    n.start(t);
-    n.stop(t + 0.04);
+    // Double brass astrolabe escapement tick
+    [
+      { delay: 0, freq: 2400, amp: 0.08 },
+      { delay: 0.028, freq: 1850, amp: 0.055 },
+    ].forEach((step) => {
+      if (!this.ctx || !this.noiseBuf || !this.master) return;
+      const t = this.ctx.currentTime + step.delay;
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = step.freq;
+      bp.Q.value = 3.1;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(step.amp, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      n.start(t);
+      n.stop(t + 0.028);
+    });
   }
 
   happyChime(): void {
     if (!this.ctx || !this.enabled) return;
-    [987.77, 1318.51].forEach((f, i) =>
-      this.pluck(f, i * 0.09, i ? 0.25 : -0.25, 0.09, 0.9)
+    const pal = MODE_PALETTES[this.mode];
+    [pal.scale[4], pal.scale[7]].forEach((f, i) =>
+      this.playInstrumentNote(
+        f,
+        i === 0 ? 'lute' : 'virginal',
+        i * 0.085,
+        i ? 0.24 : -0.24,
+        0.13,
+        1.0
+      )
     );
   }
 }

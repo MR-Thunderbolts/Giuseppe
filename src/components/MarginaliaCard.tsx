@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { CUTOUT_META } from '../data/catalog';
 import type { EyeMetrics, MarginaliaPayload } from '../types/giuseppe';
 
 export interface MarginaliaCardProps {
@@ -55,7 +56,7 @@ export function MarginaliaCard({
 
   const metaLabel =
     payload?.tag && payload.tag !== 'Bitácora de Giuseppe'
-      ? `Bitácora de Giuseppe · ${payload.tag}`
+      ? `Bitácora · ${payload.tag}`
       : 'Bitácora de Giuseppe';
 
   const isQuoted = Boolean(payload?.quote && payload.quote.trim().endsWith('»'));
@@ -87,13 +88,50 @@ export function MarginaliaCard({
                 {payload.stampText}
               </span>
             </div>
-            <div className="marginalia-quote" id="margQuote">
-              {payload.quote}
-              {isQuoted && <span className="marg-attribution"> — Giuseppe</span>}
+
+            {payload.pills && payload.pills.length > 0 && (
+              <div className="marg-pills">
+                {payload.pills.map((pill) => (
+                  <span key={pill} className="marg-pill">
+                    {pill}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="marg-body-row">
+              {payload.ingImg && (
+                <img
+                  className="marg-thumb"
+                  src={`/assets/${payload.ingImg}.webp`}
+                  alt={CUTOUT_META[payload.ingImg].name}
+                />
+              )}
+              {payload.pairImgs && (
+                <div className="marg-pair-thumbs">
+                  <img
+                    src={`/assets/${payload.pairImgs[0]}.webp`}
+                    alt={CUTOUT_META[payload.pairImgs[0]].name}
+                  />
+                  <span>×</span>
+                  <img
+                    src={`/assets/${payload.pairImgs[1]}.webp`}
+                    alt={CUTOUT_META[payload.pairImgs[1]].name}
+                  />
+                </div>
+              )}
+              <div className="marg-text-col">
+                <div className="marginalia-quote" id="margQuote">
+                  {payload.quote}
+                  {isQuoted && <span className="marg-attribution"> — Giuseppe</span>}
+                </div>
+                {payload.sub && (
+                  <p className="marginalia-sub" id="margSub">
+                    {payload.sub}
+                  </p>
+                )}
+              </div>
             </div>
-            <p className="marginalia-sub" id="margSub">
-              {payload.sub}
-            </p>
           </div>
           {stemH >= 10 && (
             <div className="marg-stem" aria-hidden="true">

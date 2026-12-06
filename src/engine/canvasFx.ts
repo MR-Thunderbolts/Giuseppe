@@ -26,6 +26,7 @@ export interface BotanicalNodeView {
   fig: string;
   name: string;
   sub: string;
+  molecule?: string;
   col: string;
   x: number;
   y: number;
@@ -1028,10 +1029,30 @@ export function drawBotanicalNode(
     const titlePx = nodeR < 28 ? 10.5 : nodeR < 34 ? 11.5 : 12.5;
     const subPx = nodeR < 28 ? 9 : 10;
     const label = `${n.fig} · ${n.name}`;
+    const maxW = opts.logicalW ?? (ctx.canvas.clientWidth || 1024);
+
+    if (isDrag && n.molecule) {
+      ctx.save();
+      ctx.font = '600 10.5px "Plus Jakarta Sans", system-ui, sans-serif';
+      const mw = ctx.measureText(n.molecule).width + 14;
+      const mx = clamp(n.x, mw / 2 + 5, Math.max(mw / 2 + 5, maxW - mw / 2 - 5));
+      const my = Math.max(16, n.y - sz * 0.56);
+      ctx.translate(mx, my);
+      ctx.fillStyle = '#FAF8F3';
+      ctx.strokeStyle = '#C59B43';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-mw / 2, -9, mw, 18);
+      ctx.strokeRect(-mw / 2, -9, mw, 18);
+      ctx.fillStyle = '#2F5D3A';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.molecule, 0, 0);
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.font = `italic 600 ${titlePx}px "Fraunces", Georgia, serif`;
     const tw = ctx.measureText(label).width + 12;
-    const maxW = opts.logicalW ?? (ctx.canvas.clientWidth || 1024);
     const lx = clamp(n.x, tw / 2 + 5, Math.max(tw / 2 + 5, maxW - tw / 2 - 5));
     const ly = n.y + sz * 0.52;
     ctx.translate(lx, ly);

@@ -126,8 +126,16 @@ export function Masthead({
           type="button"
           className="mh-btn icon-only"
           id="btnSound"
-          title={soundOn ? 'Silenciar sonido' : 'Activar sonido'}
-          aria-label={soundOn ? 'Silenciar sonido' : 'Activar sonido'}
+          title={
+            soundOn
+              ? 'Silenciar música renacentista y efectos'
+              : 'Activar música renacentista y efectos'
+          }
+          aria-label={
+            soundOn
+              ? 'Silenciar música renacentista y efectos'
+              : 'Activar música renacentista y efectos'
+          }
           aria-pressed={!soundOn}
           onClick={onToggleSound}
         >

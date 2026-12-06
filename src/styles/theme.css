@@ -382,28 +382,94 @@ body {
   transform: none;
 }
 
+.marg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.marg-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid rgba(138, 103, 34, 0.45);
+  background: var(--paper-bg);
+  font-family: var(--serif);
+  font-variant-caps: all-small-caps;
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--botanical);
+}
+
+.marg-body-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.marg-thumb {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 50%;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-bg);
+  padding: 3px;
+  box-shadow: inset 0 0 0 1px rgba(197, 155, 67, 0.55);
+}
+
+.marg-pair-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--hairline);
+  background: var(--paper-bg);
+}
+
+.marg-pair-thumbs img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.marg-pair-thumbs span {
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.marg-text-col {
+  min-width: 0;
+  flex: 1;
+}
+
 .marginalia-quote {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 600;
-  font-size: 15.5px;
-  line-height: 1.26;
+  font-size: 15px;
+  line-height: 1.24;
   color: var(--ink);
 }
 
 .marg-attribution {
   font-style: normal;
   font-weight: 500;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-muted);
   letter-spacing: 0.02em;
 }
 
 .marginalia-sub {
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.36;
   color: var(--ink-muted);
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 /* ---------- 3. Clean Bottom Bar ---------- */
@@ -912,6 +978,73 @@ body {
   border-radius: 50%;
   background: var(--gold);
   flex-shrink: 0;
+}
+
+.onb-flow-strip {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  margin-top: clamp(8px, 1.4dvh, 12px);
+}
+
+.onb-flow-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-bg);
+  min-width: 0;
+}
+
+.onb-flow-step .codex-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+}
+
+.onb-flow-step strong {
+  display: block;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.onb-flow-step span {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--ink-muted);
+  margin-top: 1px;
+}
+
+.onb-flow-arrow {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--gold);
+  user-select: none;
+}
+
+.onb-micro-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.onb-micro-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px dashed rgba(138, 103, 34, 0.55);
+  background: var(--paper-bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 
 /* 3-Step High-Fidelity Animated Onboarding Previews (Step II) */
@@ -1485,6 +1618,54 @@ body {
   filter: grayscale(65%);
 }
 
+.herb-pairs-window {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+}
+
+.herb-pair-capsule {
+  background: var(--paper-bg);
+  border: 1px solid var(--hairline);
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.herb-pair-imgs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.herb-pair-imgs img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(20, 18, 16, 0.16));
+}
+
+.herb-pair-capsule span {
+  font-family: var(--serif);
+  font-variant-caps: all-small-caps;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.herb-pairs-window.is-dim img {
+  opacity: 0.42;
+  filter: grayscale(65%);
+}
+
 .herb-body {
   padding-bottom: 10px;
   overflow: hidden;
@@ -1595,6 +1776,76 @@ body {
   padding: 10px 12px;
 }
 
+.syn-learn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.syn-pair-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.syn-pair-thumbs img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(20, 18, 16, 0.15));
+}
+
+.syn-pair-thumbs span {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--gold);
+}
+
+.syn-mol-bridge {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  margin-top: 3px;
+}
+
+.sensory-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--hairline);
+  background: var(--paper-bg);
+}
+
+.sensory-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.sensory-bar-head .num-tab {
+  color: var(--botanical);
+}
+
+.sensory-bar-track {
+  height: 4px;
+  background: rgba(20, 18, 16, 0.12);
+  overflow: hidden;
+}
+
+.sensory-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--accent));
+}
+
 .syn-learn-axis {
   display: block;
   font-family: var(--serif);
@@ -1702,26 +1953,39 @@ body {
   padding: clamp(16px, 2.5dvh, 24px) clamp(16px, 3vw, 28px);
 }
 
-.how-intro-row {
+.how-tabs {
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+.how-intro-compact {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-top: 8px;
+  gap: 12px;
+  padding: 8px 11px;
+  background: var(--paper-bg);
+  border: 1px solid var(--hairline);
 }
 
 .how-arcimboldo-img {
-  width: 82px;
-  height: 82px;
+  width: 58px;
+  height: 58px;
   flex-shrink: 0;
   object-fit: contain;
   filter: drop-shadow(0 4px 10px rgba(20, 18, 16, 0.16));
+}
+
+.how-intro-compact .lead {
+  margin-top: 0;
+  font-size: 14.5px;
+  line-height: 1.32;
 }
 
 .how-steps-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .how-step-card {
@@ -1730,34 +1994,160 @@ body {
   box-shadow:
     inset 0 0 0 2px var(--paper-plate),
     inset 0 0 0 3px rgba(197, 155, 67, 0.25);
-  padding: 11px 12px;
+  padding: 10px 11px;
   display: flex;
   flex-direction: column;
+}
+
+.how-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.how-step-head .codex-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--gold);
 }
 
 .how-step-num {
   font-family: var(--serif);
   font-variant-caps: all-small-caps;
   font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   color: var(--gold);
 }
 
 .how-step-title {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.2;
   color: var(--ink);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 .plate-modal .how-step-desc {
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.8px;
+  line-height: 1.36;
   color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.how-live-demo {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-bg);
+}
+
+.how-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.how-sku-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.how-sku-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--hairline);
+  background: var(--paper-plate);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.how-sku-pill .codex-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.how-sku-pill.is-active {
+  background: var(--ink);
+  color: var(--paper-plate);
+  border-color: var(--ink);
+  --ico-ink: var(--paper-plate);
+  --ico-tint: color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+.how-eq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.how-eq-card {
+  background: var(--paper-plate);
+  border: 1px solid var(--hairline);
+  padding: 8px 10px;
+}
+
+.how-eq-imgs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.how-eq-imgs img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(20, 18, 16, 0.16));
+}
+
+.how-eq-op {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--gold);
+}
+
+.how-eq-res {
+  font-family: var(--serif);
+  font-variant-caps: all-small-caps;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border: 1px solid var(--botanical);
+  color: var(--botanical);
+  background: color-mix(in srgb, var(--botanical) 8%, var(--paper-plate));
+}
+
+.how-eq-meta {
   margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 8px;
+}
+
+.how-eq-meta strong {
+  font-family: var(--display);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.how-eq-meta span {
+  font-size: 11px;
+  color: var(--ink-muted);
 }
 
 .how-section-kicker {
@@ -1776,27 +2166,60 @@ body {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 9px;
-  margin-top: 9px;
+  margin-top: 6px;
 }
 
 .glossary-card {
   background: var(--paper-bg);
   border: 1px solid var(--hairline);
-  padding: 9px 11px;
+  padding: 10px 11px;
+}
+
+.glossary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.glossary-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.glossary-thumbs img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
 }
 
 .glossary-term {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink);
 }
 
+.glossary-formula {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(138, 103, 34, 0.45);
+  background: var(--paper-plate);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--botanical);
+}
+
 .plate-modal .glossary-def {
-  font-size: 12px;
+  font-size: 11.8px;
   line-height: 1.38;
   color: var(--ink-muted);
-  margin-top: 3px;
+  margin-top: 5px;
 }
 
 .kb-assist-bar {
@@ -1902,6 +2325,13 @@ body {
   .how-steps-grid {
     grid-template-columns: 1fr;
     gap: 8px;
+  }
+  .how-eq-grid {
+    grid-template-columns: 1fr;
+  }
+  .sensory-bars {
+    grid-template-columns: 1fr;
+    gap: 7px;
   }
   .glossary-grid {
     grid-template-columns: 1fr;
@@ -2041,20 +2471,31 @@ body {
     height: 34px;
   }
   .onb-hero-stage {
-    height: 122px;
+    height: 102px;
   }
   .onb-float-botanical {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
   .onb-float-botanical img {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
-  .onb-float-botanical.pos-tl { left: 5%; top: 8px; }
-  .onb-float-botanical.pos-tr { right: 5%; top: 8px; }
-  .onb-float-botanical.pos-bl { left: 7%; bottom: 8px; }
-  .onb-float-botanical.pos-br { right: 7%; bottom: 8px; }
+  .onb-float-botanical.pos-tl { left: 5%; top: 6px; }
+  .onb-float-botanical.pos-tr { right: 5%; top: 6px; }
+  .onb-float-botanical.pos-bl { left: 7%; bottom: 6px; }
+  .onb-float-botanical.pos-br { right: 7%; bottom: 6px; }
+  .onb-pills {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .onb-pill {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+  .onb-flow-step {
+    padding: 5px 8px;
+  }
   .onb-steps {
     grid-template-columns: 1fr;
     gap: 5px;
@@ -2108,12 +2549,24 @@ body {
     gap: 4px;
     padding: 0 5px;
   }
-  .how-intro-row {
-    gap: 11px;
-  }
   .how-arcimboldo-img {
-    width: 60px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
+  }
+  .onb-flow-strip {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .onb-flow-arrow {
+    display: none;
+  }
+  .marg-thumb {
+    width: 32px;
+    height: 32px;
+  }
+  .marg-pair-thumbs img {
+    width: 22px;
+    height: 22px;
   }
   .impact-strip {
     grid-template-columns: 1fr;

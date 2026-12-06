@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import gsap from 'gsap';
-import { DIDACTIC_NOTE, LAB_PAIRINGS, PRODUCT_ORDER, PRODUCTS } from '../data/catalog';
+import {
+  CUTOUT_META,
+  DIDACTIC_NOTE,
+  LAB_PAIRINGS,
+  PRODUCT_ORDER,
+  PRODUCTS,
+} from '../data/catalog';
 import type { ProductKey } from '../types/giuseppe';
 import { CodexIcon } from './CodexIcons';
 
@@ -129,19 +135,24 @@ export function SynthesisModal({
                 </div>
 
                 <p className="lead" id="synLead">
-                  Laboratorio Libre: 4 / 4 Sinergias Maestras descubiertas.
-                </p>
-                <p id="synBody">
-                  Conectaste los cuatro ejes moleculares cruzando ingredientes de distintas recetas
-                  botánicas de NotCo.
+                  Cuatro sinergias botánicas descubiertas en cruce abierto.
                 </p>
 
                 <div className="syn-learnings is-lab">
                   {LAB_PAIRINGS.map((p) => (
                     <div key={p.key} className="syn-learn-card">
-                      <span className="syn-learn-axis">{p.axisLabel}</span>
+                      <div className="syn-learn-top">
+                        <span className="syn-learn-axis">
+                          {p.skuOrigin} · {p.axisLabel}
+                        </span>
+                        <div className="syn-pair-thumbs">
+                          <img src={`/assets/${p.a}.webp`} alt={CUTOUT_META[p.a].name} />
+                          <span>×</span>
+                          <img src={`/assets/${p.b}.webp`} alt={CUTOUT_META[p.b].name} />
+                        </div>
+                      </div>
                       <div className="syn-learn-title">{p.title}</div>
-                      <p className="syn-learn-sub">{p.sub}</p>
+                      <div className="syn-mol-bridge">{p.moleculeBridge}</div>
                     </div>
                   ))}
                 </div>
@@ -202,14 +213,37 @@ export function SynthesisModal({
                 <p className="lead" id="synLead">
                   {product.sku}: {product.target}.
                 </p>
-                <p id="synBody">{product.hook}</p>
 
                 <div className="syn-learnings">
                   {Object.entries(product.pairs).map(([pairKey, p]) => (
                     <div key={pairKey} className="syn-learn-card">
-                      <span className="syn-learn-axis">{p.axisLabel}</span>
+                      <div className="syn-learn-top">
+                        <span className="syn-learn-axis">{p.axisLabel}</span>
+                        <div className="syn-pair-thumbs">
+                          <img src={`/assets/${p.a}.webp`} alt={CUTOUT_META[p.a].name} />
+                          <span>×</span>
+                          <img src={`/assets/${p.b}.webp`} alt={CUTOUT_META[p.b].name} />
+                        </div>
+                      </div>
                       <div className="syn-learn-title">{p.title}</div>
-                      <p className="syn-learn-sub">{p.sub}</p>
+                      <div className="syn-mol-bridge">{p.moleculeBridge}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="sensory-bars" aria-label="Perfil sensorial replicado">
+                  {product.sensoryProfile.map((bar) => (
+                    <div key={bar.label} className="sensory-bar-item">
+                      <div className="sensory-bar-head">
+                        <span>{bar.label}</span>
+                        <span className="num-tab">{bar.pct}%</span>
+                      </div>
+                      <div className="sensory-bar-track">
+                        <div
+                          className="sensory-bar-fill"
+                          style={{ width: `${bar.pct}%` }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>

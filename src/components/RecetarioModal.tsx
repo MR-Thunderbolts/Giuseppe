@@ -103,7 +103,7 @@ export function RecetarioModal({
               {PRODUCT_ORDER.map((key, index) => {
                 const product = PRODUCTS[key];
                 const done = archived.has(key);
-                const [imgAKey, imgBKey] = product.herbImgs;
+                const pairEntries = Object.entries(product.pairs);
 
                 return (
                   <motion.article
@@ -127,9 +127,16 @@ export function RecetarioModal({
                     </div>
 
                     <div className={`herb-window${done ? '' : ' locked-hatch'}`}>
-                      <div className={`herb-collage${done ? '' : ' is-dim'}`}>
-                        <img src={`/assets/${imgAKey}.webp`} alt={CUTOUT_META[imgAKey].name} />
-                        <img src={`/assets/${imgBKey}.webp`} alt={CUTOUT_META[imgBKey].name} />
+                      <div className={`herb-pairs-window${done ? '' : ' is-dim'}`}>
+                        {pairEntries.map(([pairKey, pair]) => (
+                          <div key={pairKey} className="herb-pair-capsule">
+                            <div className="herb-pair-imgs">
+                              <img src={`/assets/${pair.a}.webp`} alt={CUTOUT_META[pair.a].name} />
+                              <img src={`/assets/${pair.b}.webp`} alt={CUTOUT_META[pair.b].name} />
+                            </div>
+                            <span>{done ? pair.axisLabel : '? × ?'}</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
 
@@ -143,15 +150,13 @@ export function RecetarioModal({
 
                       {done && (
                         <div className="herb-learned">
-                          <div className="herb-learned-formula">{product.formula}</div>
                           <ul className="herb-learned-pairs">
-                            {Object.entries(product.pairs).map(([pairKey, pair]) => (
+                            {pairEntries.map(([pairKey, pair]) => (
                               <li key={pairKey}>
-                                <strong>{pair.axisLabel}:</strong> {pair.title}
+                                <strong>{pair.title}</strong> · {pair.moleculeBridge}
                               </li>
                             ))}
                           </ul>
-                          <p className="herb-learned-hook">{product.hook}</p>
                         </div>
                       )}
                     </div>

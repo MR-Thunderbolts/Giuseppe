@@ -87,6 +87,7 @@ interface ActivePair {
   axisLabel: string;
   resLabel: string;
   title: string;
+  moleculeBridge: string;
   hintConcept?: string;
   quote: string;
   sub: string;
@@ -540,6 +541,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               fig: `Fig. ${ROMAN_NUMS[idx] ?? idx + 1}`,
               name: m.name,
               sub: m.sub,
+              molecule: m.molecule,
               col: INGREDIENT_COLORS[id],
               pair: 'lab',
               role: 'lab',
@@ -570,9 +572,9 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             tag: 'Lab Libre · 8 Ingredientes',
             stampText: 'Alquimia Libre',
             stampTone: 'neutral',
-            quote:
-              '«Mezcla libremente cualquiera de los ingredientes vegetales del códice.»',
-            sub: 'Descubre las 4 sinergias maestras de NotCo o observa qué rechaza Giuseppe.',
+            pills: ['4 sinergias cruzadas'],
+            quote: '«Mezcla plantas de todo el códice para hallar 4 sinergias.»',
+            sub: 'Toca un ingrediente para ver su molécula clave.',
             durationMs: 5500,
           });
         } else {
@@ -587,6 +589,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
               ...cfg,
               name: m.name,
               sub: m.sub,
+              molecule: m.molecule,
               col: INGREDIENT_COLORS[cfg.id],
               x: 0,
               y: 0,
@@ -656,8 +659,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           tag: `Sinergia Verificada · ${p.resLabel}`,
           stampText: 'Verificado',
           stampTone: 'green',
+          pairImgs: [p.a, p.b],
+          pills: [p.axisLabel, p.moleculeBridge],
           quote: p.quote,
-          sub: `${p.sub} Lleva ahora la pareja hacia Giuseppe.`,
+          sub: `${p.sub} Lleva ahora la pareja al ojo central.`,
           durationMs: 5500,
         });
         emitKeyboardNodes();
@@ -831,7 +836,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         propsRef.current.rigRef.current?.triggerAnomaly();
         organicAudio.mismatchWoodblock();
 
-        const { quote, sub } = explainMismatch(
+        const { quote, sub, pills } = explainMismatch(
           a.id,
           b.id,
           !isLab && (a.role === 'distractor' || b.role === 'distractor'),
@@ -841,6 +846,8 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           tag: 'Anomalía',
           stampText: 'No Compatible',
           stampTone: 'red',
+          pairImgs: [a.id, b.id],
+          pills,
           quote,
           sub,
           durationMs: 5500,
@@ -955,7 +962,7 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
 
         if (kbSelectedId === null) {
           kbSelectedId = id;
-          organicAudio.pickup();
+          organicAudio.tapInspect();
           S.lastCursorMoveT = S.time;
           S.lastDragActivityT = S.time;
           hoverPtr.x = node.x;
@@ -966,8 +973,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             tag: `${node.fig} · ${meta.latin}`,
             stampText: meta.sub,
             stampTone: 'neutral',
+            ingImg: id,
+            pills: [meta.sub, meta.molecule],
             quote: `«${meta.name}: ${meta.why}»`,
-            sub: 'Selecciona un segundo ingrediente para probar su sinergia.',
+            sub: 'Selecciona otra planta para probar su sinergia.',
             durationMs: 6000,
           });
           emitKeyboardNodes();
@@ -1864,12 +1873,15 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
             const n = findNode(tapCandidate.nodeId);
             const meta = CUTOUT_META[tapCandidate.nodeId];
             if (n && meta) {
+              organicAudio.tapInspect();
               propsRef.current.onMarginalia({
                 tag: `${n.fig} · ${meta.latin}`,
                 stampText: meta.sub,
                 stampTone: 'neutral',
+                ingImg: n.id,
+                pills: [meta.sub, meta.molecule],
                 quote: `«${meta.name}: ${meta.why}»`,
-                sub: 'Arrástralo hacia un ingrediente complementario para probar su sinergia.',
+                sub: 'Arrástralo hacia otra planta compatible.',
                 durationMs: 6000,
               });
             }

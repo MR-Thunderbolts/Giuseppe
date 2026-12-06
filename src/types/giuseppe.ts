@@ -56,6 +56,7 @@ export interface IngredientMeta {
   name: string;
   sub: string;
   latin: string;
+  molecule: string;
   category: FunctionalCategory;
   why: string;
 }
@@ -66,9 +67,15 @@ export interface PairDef {
   axisLabel: string;
   resLabel: string;
   title: string;
+  moleculeBridge: string;
   hintConcept: string;
   quote: string;
   sub: string;
+}
+
+export interface SensoryBar {
+  label: string;
+  pct: number;
 }
 
 export interface NodeSpec {
@@ -99,6 +106,7 @@ export interface ProductDef {
   formula: string;
   target: string;
   hook: string;
+  sensoryProfile: [SensoryBar, SensoryBar, SensoryBar];
   stats: [StatItem, StatItem];
   herbImgs: [IngredientKey, IngredientKey];
   pairs: Record<string, PairDef>;
@@ -113,17 +121,23 @@ export interface LabPairing {
   axisLabel: string;
   resLabel: string;
   title: string;
+  moleculeBridge: string;
+  skuOrigin: string;
   quote: string;
   sub: string;
 }
 
 export interface GlossaryItem {
   term: string;
+  formula: string;
+  examples: [IngredientKey, IngredientKey];
   def: string;
 }
 
 export interface HowGiuseppeStep {
   num: string;
+  badge: string;
+  icon: IconName;
   title: string;
   desc: string;
 }
@@ -136,6 +150,9 @@ export interface MarginaliaPayload {
   stampTone: StampTone;
   quote: string;
   sub: string;
+  ingImg?: IngredientKey;
+  pairImgs?: [IngredientKey, IngredientKey];
+  pills?: string[];
   durationMs?: number;
 }
 
