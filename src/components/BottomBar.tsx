@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { LAB_PAIRINGS, PRODUCTS } from '../data/catalog';
+import { CUTOUT_META, LAB_PAIRINGS, PRODUCTS, ROMAN_NUMS } from '../data/catalog';
 import type { HudSnapshot, ProductKey } from '../types/giuseppe';
 import { CodexIcon } from './CodexIcons';
 
@@ -14,6 +14,8 @@ export interface BottomBarProps {
   onResetDemo: () => void;
 }
 
+const DIAL_CIRC = 2 * Math.PI * 14.5;
+
 export function BottomBar({
   currentProd,
   labMode,
@@ -26,6 +28,8 @@ export function BottomBar({
   const animRef = useRef({ val: 0 });
   const valRef = useRef<HTMLDivElement>(null);
   const fillRef = useRef<HTMLDivElement>(null);
+  const arcRef = useRef<SVGCircleElement>(null);
+  const needleRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
     const target = Math.max(0, Math.min(99.8, snapshot.convergence));
@@ -36,12 +40,22 @@ export function BottomBar({
       overwrite: 'auto',
       onUpdate: () => {
         const currentVal = animRef.current.val;
+        const ratio = Math.max(0, Math.min(1, currentVal / 99.8));
         if (valRef.current) {
           valRef.current.textContent = `${currentVal.toFixed(1).padStart(4, '0')}%`;
         }
         if (fillRef.current) {
-          const pct = Math.min(100, (currentVal / 99.8) * 100);
-          fillRef.current.style.width = `${pct.toFixed(1)}%`;
+          fillRef.current.style.width = `${(ratio * 100).toFixed(1)}%`;
+        }
+        if (arcRef.current) {
+          arcRef.current.setAttribute(
+            'stroke-dashoffset',
+            `${(DIAL_CIRC * (1 - ratio)).toFixed(2)}`
+          );
+        }
+        if (needleRef.current) {
+          const deg = -135 + ratio * 270;
+          needleRef.current.setAttribute('transform', `rotate(${deg.toFixed(1)} 20 20)`);
         }
       },
     });
@@ -60,37 +74,86 @@ export function BottomBar({
   const isDone = snapshot.convergence >= 99.7;
 
   return (
-    <footer id="bottomBar" className={hidden ? 'hidden' : undefined} aria-hidden={hidden || undefined}>
+    <footer
+      id="bottomBar"
+      className={hidden ? 'hidden' : undefined}
+      aria-hidden={hidden || undefined}
+    >
       <div className="bottom-inner">
         <div className="bot-left">
           <div className="bot-sku-badge">
+            <span className="bot-plate-num">{labMode ? 'LAB' : `LÁM. ${product.num}`}</span>
             <CodexIcon name={labMode ? 'ico-alembic' : product.icon} />
-            <span id="botSkuName">{labMode ? 'Lab Libre' : product.sku}</span>
+            <div className="bot-sku-stack">
+              <span id="botSkuName">{labMode ? 'Lab Libre' : product.sku}</span>
+              {!labMode && (
+                <span className="bot-animal-tag hide-md">
+                  <del>{product.animal}</del> → Vegetal
+                </span>
+              )}
+            </div>
           </div>
 
           {labMode ? (
-            <span className="bot-pairs" id="pairStatus">
-              {snapshot.bondCount} selladas · {snapshot.linkCount} / {totalPairs} en núcleo
-            </span>
+            <div className="lab-slots" id="pairStatus" aria-live="polite">
+              {snapshot.axes.map((ax, idx) => {
+                const stateClass = ax.linked ? ' is-linked' : ax.bonded ? ' is-bonded' : '';
+                return (
+                  <div
+                    key={ax.key}
+                    className={`lab-slot${stateClass}`}
+                    title={ax.linked || ax.bonded ? `${ax.axisLabel}: ${ax.title}` : `Sinergia ${ROMAN_NUMS[idx] ?? idx + 1}`}
+                  >
+                    {ax.linked || ax.bonded ? (
+                      <div className="lab-slot-imgs">
+                        <img src={`/assets/${ax.a}.webp`} alt={CUTOUT_META[ax.a].name} />
+                        <img src={`/assets/${ax.b}.webp`} alt={CUTOUT_META[ax.b].name} />
+                      </div>
+                    ) : (
+                      <span className="lab-slot-roman">{ROMAN_NUMS[idx] ?? idx + 1}</span>
+                    )}
+                    <span className="lab-slot-lbl hide-xs">
+                      {ax.linked || ax.bonded ? ax.axisLabel : 'Por hallar'}
+                    </span>
+                  </div>
+                );
+              })}
+              <span className="lab-slot-count num-tab">
+                {snapshot.linkCount}/{totalPairs}
+              </span>
+            </div>
           ) : (
-            <div className="axis-chips" id="pairStatus" aria-live="polite">
+            <div className="axis-slots" id="pairStatus" aria-live="polite">
               {snapshot.axes.map((ax) => {
                 const stateClass = ax.linked ? ' is-linked' : ax.bonded ? ' is-bonded' : '';
                 return (
-                  <span key={ax.key} className={`axis-chip${stateClass}`}>
-                    {ax.linked ? (
-                      <>
-                        <CodexIcon name="ico-seal" />
-                        <span>
-                          {ax.axisLabel}: {ax.title}
-                        </span>
-                      </>
-                    ) : ax.bonded ? (
-                      <span>{ax.axisLabel}: lleva al ojo</span>
-                    ) : (
-                      <span>{ax.axisLabel}: ? × ?</span>
-                    )}
-                  </span>
+                  <div key={ax.key} className={`axis-slot${stateClass}`}>
+                    <div className="slot-sockets" aria-hidden="true">
+                      {ax.bonded || ax.linked ? (
+                        <>
+                          <img src={`/assets/${ax.a}.webp`} alt="" />
+                          <img className="slot-wax" src="/assets/wax-seal.webp" alt="" />
+                          <img src={`/assets/${ax.b}.webp`} alt="" />
+                        </>
+                      ) : (
+                        <>
+                          <span className="slot-empty-dot" />
+                          <span className="slot-plus">×</span>
+                          <span className="slot-empty-dot" />
+                        </>
+                      )}
+                    </div>
+                    <div className="slot-info">
+                      <span className="slot-axis">{ax.axisLabel}</span>
+                      <span className="slot-state">
+                        {ax.linked
+                          ? ax.title
+                          : ax.bonded
+                            ? 'Llevar al ojo →'
+                            : 'Sin sellar'}
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -117,6 +180,48 @@ export function BottomBar({
               <div id="convFill" ref={fillRef} />
             </div>
           </div>
+
+          <svg
+            className={`conv-dial-svg${isDone ? ' is-done' : ''}`}
+            viewBox="0 0 40 40"
+            aria-hidden="true"
+          >
+            <circle
+              cx="20"
+              cy="20"
+              r="18"
+              fill="#FAF8F3"
+              stroke="rgba(138, 103, 34, 0.55)"
+              strokeWidth="1"
+            />
+            <circle
+              cx="20"
+              cy="20"
+              r="16.2"
+              fill="none"
+              stroke="rgba(20, 18, 16, 0.2)"
+              strokeWidth="1"
+              strokeDasharray="1.2 3.2"
+            />
+            <circle
+              ref={arcRef}
+              cx="20"
+              cy="20"
+              r="14.5"
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={DIAL_CIRC.toFixed(2)}
+              strokeDashoffset={DIAL_CIRC.toFixed(2)}
+              transform="rotate(-90 20 20)"
+            />
+            <g ref={needleRef} transform="rotate(-135 20 20)">
+              <polygon points="20,7.5 21.8,20 20,23.5 18.2,20" fill="#8A6722" />
+              <circle cx="20" cy="20" r="2.2" fill="#141210" />
+            </g>
+          </svg>
+
           <div id="convVal" ref={valRef} className={`num-tab${isDone ? ' done' : ''}`}>
             00.0%
           </div>

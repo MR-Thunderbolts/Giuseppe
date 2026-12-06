@@ -855,6 +855,21 @@ class OrganicAudioEngine {
       )
     );
   }
+
+  curiousChirp(): void {
+    if (!this.ctx || !this.enabled) return;
+    const pal = MODE_PALETTES[this.mode];
+    [pal.scale[2], pal.scale[4]].forEach((f, i) =>
+      this.playInstrumentNote(
+        f,
+        i === 0 ? 'virginal' : 'lute',
+        i * 0.11,
+        i ? 0.14 : -0.14,
+        0.055,
+        0.65
+      )
+    );
+  }
 }
 
 export const organicAudio = new OrganicAudioEngine();

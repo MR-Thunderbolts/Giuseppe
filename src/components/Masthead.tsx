@@ -33,15 +33,32 @@ export function Masthead({
   onToggleSound,
 }: MastheadProps) {
   return (
-    <header id="masthead" className={hidden ? 'hidden' : undefined} aria-hidden={hidden || undefined}>
-      <div className="mh-cell">
-        <span className="mh-brand">
-          <span className="brand-prefix">El Ojo de </span>
-          <em>Giuseppe</em>
-        </span>
+    <header
+      id="masthead"
+      className={hidden ? 'hidden' : undefined}
+      aria-hidden={hidden || undefined}
+    >
+      <div className="mh-cell mh-brand-cell">
+        <img
+          className="mh-medallion"
+          src="/assets/arcimboldo-medallion.webp"
+          alt=""
+          aria-hidden="true"
+        />
+        <div className="mh-brand-stack">
+          <span className="mh-kicker hide-md hide-xs">Códice Molecular · NotCo</span>
+          <span className="mh-brand">
+            <span className="brand-prefix">El Ojo de </span>
+            <em>Giuseppe</em>
+          </span>
+        </div>
       </div>
 
-      <div className="mh-cell mh-center" role="group" aria-label="Selector de lámina NotCo">
+      <div
+        className="mh-cell mh-center"
+        role="group"
+        aria-label="Selector de lámina NotCo"
+      >
         {PRODUCT_ORDER.map((key) => {
           const product = PRODUCTS[key];
           const isActive = !labMode && currentProd === key;
@@ -56,9 +73,19 @@ export function Masthead({
               aria-pressed={isActive}
               onClick={() => onSelectProd(key)}
             >
+              <span className="sku-roman" aria-hidden="true">
+                {product.num}
+              </span>
               <CodexIcon name={product.icon} />
-              <span>{product.sku}</span>
-              <CodexIcon name="ico-seal" className="sku-seal-ico" />
+              <span className="sku-name">{product.sku}</span>
+              {isArchived && (
+                <img
+                  src="/assets/wax-seal.webp"
+                  alt=""
+                  aria-hidden="true"
+                  className="sku-wax-seal"
+                />
+              )}
               {isActive && (
                 <motion.span
                   layoutId="sku-active-bar"
@@ -72,86 +99,91 @@ export function Masthead({
       </div>
 
       <div className="mh-cell mh-actions">
-        <button
-          type="button"
-          className="mh-btn"
-          id="btnHowGiuseppe"
-          onClick={onOpenHowGiuseppe}
-          title="Cómo piensa Giuseppe y glosario"
-          aria-label="Cómo piensa Giuseppe y glosario"
-        >
-          <CodexIcon name="ico-quill" />
-          <span className="hide-md hide-xs">Cómo funciona</span>
-        </button>
+        <div className="mh-cluster" role="group" aria-label="Archivo y guías">
+          <button
+            type="button"
+            className="mh-btn"
+            id="btnHowGiuseppe"
+            onClick={onOpenHowGiuseppe}
+            title="Cómo piensa Giuseppe y glosario"
+            aria-label="Cómo piensa Giuseppe y glosario"
+          >
+            <CodexIcon name="ico-quill" />
+            <span className="hide-md hide-xs">Cómo funciona</span>
+          </button>
 
-        <button
-          type="button"
-          className="mh-btn"
-          id="btnRecetario"
-          onClick={onOpenRecetario}
-          title="Recetario de láminas NotCo"
-          aria-label={`Recetario (${archived.size} de 4)`}
-        >
-          <CodexIcon name="ico-codex" />
-          <span id="recCountTxt">
-            <span className="hide-xs">Recetario </span>[{archived.size}/4]
-          </span>
-        </button>
+          <button
+            type="button"
+            className="mh-btn"
+            id="btnRecetario"
+            onClick={onOpenRecetario}
+            title="Recetario de láminas NotCo"
+            aria-label={`Recetario (${archived.size} de 4)`}
+          >
+            <CodexIcon name="ico-codex" />
+            <span id="recCountTxt" className="mh-rec-txt">
+              <span className="hide-xs">Recetario</span>
+              <span className="mh-count-pill num-tab">{archived.size}/4</span>
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className={`mh-btn${labMode ? ' active' : ''}`}
-          id="btnLabLibre"
-          title="Laboratorio libre con 8 ingredientes"
-          aria-pressed={labMode}
-          onClick={onToggleLab}
-        >
-          <CodexIcon name="ico-alembic" />
-          <span className="hide-xs">Lab Libre</span>
-        </button>
+          <button
+            type="button"
+            className={`mh-btn${labMode ? ' active' : ''}`}
+            id="btnLabLibre"
+            title="Laboratorio libre con 8 ingredientes"
+            aria-pressed={labMode}
+            onClick={onToggleLab}
+          >
+            <CodexIcon name="ico-alembic" />
+            <span className="hide-xs">Lab Libre</span>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="mh-btn"
-          id="btnHint"
-          title="Pedir pista a Giuseppe"
-          aria-label="Pedir pista a Giuseppe"
-          onClick={onHint}
-        >
-          <CodexIcon name="ico-sol" />
-          <span className="hide-md hide-xs">Pista</span>
-        </button>
+        <div className="mh-brass-tools" role="group" aria-label="Instrumentos de asistencia">
+          <button
+            type="button"
+            className="mh-btn brass-key brass-pill"
+            id="btnHint"
+            title="Pedir pista a Giuseppe"
+            aria-label="Pedir pista a Giuseppe"
+            onClick={onHint}
+          >
+            <CodexIcon name="ico-sol" />
+            <span className="hide-md hide-xs">Pista</span>
+          </button>
 
-        <button
-          type="button"
-          className="mh-btn icon-only"
-          id="btnSound"
-          title={
-            soundOn
-              ? 'Silenciar música renacentista y efectos'
-              : 'Activar música renacentista y efectos'
-          }
-          aria-label={
-            soundOn
-              ? 'Silenciar música renacentista y efectos'
-              : 'Activar música renacentista y efectos'
-          }
-          aria-pressed={!soundOn}
-          onClick={onToggleSound}
-        >
-          <CodexIcon name={soundOn ? 'ico-sound' : 'ico-sound-off'} />
-        </button>
+          <button
+            type="button"
+            className={`mh-btn icon-only brass-key${soundOn ? ' is-sounding' : ''}`}
+            id="btnSound"
+            title={
+              soundOn
+                ? 'Silenciar música renacentista y efectos'
+                : 'Activar música renacentista y efectos'
+            }
+            aria-label={
+              soundOn
+                ? 'Silenciar música renacentista y efectos'
+                : 'Activar música renacentista y efectos'
+            }
+            aria-pressed={!soundOn}
+            onClick={onToggleSound}
+          >
+            <CodexIcon name={soundOn ? 'ico-sound' : 'ico-sound-off'} />
+          </button>
 
-        <button
-          type="button"
-          className="mh-btn icon-only"
-          id="btnReset"
-          aria-label="Reiniciar lámina"
-          title="Reiniciar lámina"
-          onClick={onReset}
-        >
-          <CodexIcon name="ico-astrolabe" />
-        </button>
+          <button
+            type="button"
+            className="mh-btn icon-only brass-key"
+            id="btnReset"
+            aria-label="Reiniciar lámina"
+            title="Reiniciar lámina"
+            onClick={onReset}
+          >
+            <CodexIcon name="ico-astrolabe" />
+          </button>
+        </div>
       </div>
     </header>
   );

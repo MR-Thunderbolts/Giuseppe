@@ -6,7 +6,12 @@ import {
   useState,
 } from 'react';
 import { PRODUCTS } from '../data/catalog';
-import type { EmotionName, ProductKey, RigHandle } from '../types/giuseppe';
+import type {
+  EmotionName,
+  IdleActName,
+  ProductKey,
+  RigHandle,
+} from '../types/giuseppe';
 
 interface SpringVar {
   x: number;
@@ -49,6 +54,10 @@ interface RigState {
   sy: SpringVar;
   lidY: SpringVar;
   lidRot: SpringVar;
+  headTilt: SpringVar;
+  floatY: SpringVar;
+  ringBurst: number;
+  dizzyT: number;
   ringAng: number;
   blinkT: number;
   blinkDur: number;
@@ -138,6 +147,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
       sy: { x: 1, v: 0 },
       lidY: { x: -22, v: 0 },
       lidRot: { x: 0, v: 0 },
+      headTilt: { x: 0, v: 0 },
+      floatY: { x: 0, v: 0 },
+      ringBurst: 0,
+      dizzyT: 0,
       ringAng: 0,
       blinkT: 0,
       blinkDur: 0.26,
@@ -212,6 +225,17 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           s.moodTimer = 0;
         },
 
+        triggerPlayfulSwirl() {
+          const s = rigStateRef.current;
+          s.dizzyT = 1.45;
+          s.ringBurst = 5.8;
+          s.forcedMood = 'bonded';
+          s.moodTimer = 1.35;
+          s.nodT = 0.48;
+          s.sx.v += 0.12;
+          s.sy.v -= 0.12;
+        },
+
         setFaded(faded: boolean) {
           svgRef.current?.classList.toggle('faded', faded);
         },
@@ -223,7 +247,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           targetY: number,
           tNow: number,
           pupilBoost = 0,
-          focusColor = '#E8CE82'
+          focusColor = '#E8CE82',
+          idleAct: IdleActName = 'none',
+          idleActP = 0,
+          hoverNearEye = false
         ) {
           const s = rigStateRef.current;
           const { currentProd: prod, labMode: isLab } = propsRef.current;
@@ -271,6 +298,83 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           if (s.switchPulse > 0) {
             s.switchPulse = Math.max(0, s.switchPulse - dt * 1.9);
           }
+          if (s.ringBurst > 0) {
+            s.ringBurst = Math.max(0, s.ringBurst - dt * 3.8);
+          }
+          if (s.dizzyT > 0) {
+            s.dizzyT = Math.max(0, s.dizzyT - dt);
+          }
+
+          // Idle & playful expressive modifiers (only active when calm/curious)
+          const canExpressIdle =
+            !reducedMotion &&
+            !s.forcedMood &&
+            (activeEmotion === 'idle' || activeEmotion === 'curious');
+          const act = canExpressIdle ? idleAct : 'none';
+          const p = clamp(idleActP, 0, 1);
+
+          let actPupil = 0;
+          let actShutter = 0;
+          let actCheek = 0;
+          let actHappy = 0;
+          let actScan = 0;
+          let actLidY = 0;
+          let actLidRot = 0;
+          let actHeadTilt = Math.cos(tNow * 0.95) * (reducedMotion ? 0 : 1.35);
+          let actFloatY = reducedMotion ? 0 : Math.sin(tNow * 1.45) * 3.1;
+          let actRingExtra = 0;
+          let actGridMul = -0.6;
+
+          if (act === 'lensCalibrate') {
+            const bell = Math.sin(p * Math.PI);
+            actPupil = Math.sin(p * Math.PI * 2) * 0.24;
+            actShutter = bell * 0.19;
+            actScan = bell * 0.88;
+            actHeadTilt = -4.6 * bell;
+          } else if (act === 'curiousTilt') {
+            const bell = Math.sin(p * Math.PI);
+            actHeadTilt = 8.8 * bell;
+            actLidY = 4.2 * bell;
+            actLidRot = 5.4 * bell;
+            actPupil = 0.15 * bell;
+          } else if (act === 'playfulSpin') {
+            const bell = Math.sin(p * Math.PI);
+            if (p < 0.16 && Math.abs(s.sx.v) < 0.02) {
+              s.sx.v += 0.035;
+              s.sy.v -= 0.035;
+            }
+            actRingExtra = bell * 5.4;
+            actGridMul = -1.35;
+            actFloatY -= 5.5 * bell;
+            actPupil = 0.14 * bell;
+          } else if (act === 'figureEight') {
+            actHeadTilt = Math.sin(p * Math.PI * 2) * 5.0;
+            actFloatY += Math.sin(p * Math.PI * 4) * -3.5;
+            actPupil = 0.12;
+          } else if (act === 'friendlySmile') {
+            const bell = Math.sin(p * Math.PI);
+            actCheek = 0.64 * bell;
+            actHappy = 0.45 * bell;
+            actFloatY -= 2.8 * bell;
+          } else if (act === 'sleepyNod') {
+            if (p < 0.72) {
+              const dP = p / 0.72;
+              actLidY = 13.0 * dP;
+              actFloatY += 6.2 * dP;
+              actShutter = 0.12 * dP;
+            } else {
+              const wP = (p - 0.72) / 0.28;
+              const wakeBell = Math.sin(wP * Math.PI);
+              actFloatY -= 4.2 * wakeBell;
+              actPupil = 0.18 * wakeBell;
+            }
+          }
+
+          if (hoverNearEye && !reducedMotion) {
+            actCheek = Math.max(actCheek, 0.36);
+            actPupil += 0.14;
+            actHeadTilt += 3.2;
+          }
 
           const gx = spring(
             s.gazeX,
@@ -284,10 +388,10 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
             0.26,
             0.68
           );
-          const cheek = spring(s.cheek, e.cheek, 0.15, 0.72);
+          const cheek = spring(s.cheek, Math.max(e.cheek, actCheek), 0.15, 0.72);
           const pupil = spring(
             s.pupil,
-            e.pupil + pupilBoost + s.switchPulse * 0.26,
+            e.pupil + pupilBoost + actPupil + s.switchPulse * 0.26,
             0.16,
             0.72
           );
@@ -317,6 +421,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
               : 0;
           const shutTarget = Math.max(
             e.shutter +
+              actShutter +
               Math.sin(tNow * 1.7) * 0.015 +
               Math.sin(s.switchPulse * Math.PI) * 0.38,
             blinkCurve
@@ -324,11 +429,19 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           const kShut = s.blinkT > 0 ? 0.48 : 0.2;
           const dShut = s.blinkT > 0 ? 0.58 : 0.72;
           const shut = spring(s.shutter, clamp(shutTarget, 0, 1), kShut, dShut);
-          const happyAmt = spring(s.happy, e.happy, 0.14, 0.72);
-          const enterSc = spring(s.introScale, 1, 0.14, 0.68);
+          const happyAmt = spring(s.happy, Math.max(e.happy, actHappy), 0.14, 0.72);
+          const enterSc = spring(
+            s.introScale,
+            hoverNearEye && !reducedMotion ? 1.045 : 1,
+            0.14,
+            0.68
+          );
           const iy = spring(s.irisY, e.irisY, 0.22, 0.68);
+          const headTilt = spring(s.headTilt, actHeadTilt, 0.12, 0.74);
+          const floatY = spring(s.floatY, actFloatY, 0.12, 0.76);
 
-          s.ringAng += dt * (0.14 * e.ringSpd + s.switchPulse * 3.2);
+          s.ringAng +=
+            dt * (0.14 * (e.ringSpd + actRingExtra + s.ringBurst) + s.switchPulse * 3.2);
           const deg = ((s.ringAng * 180) / Math.PI) % 360;
           const breath =
             1 +
@@ -337,10 +450,11 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           const wobAng =
             !reducedMotion && e.wob ? Math.sin(tNow * 22) * 4.2 : 0;
 
-          // Radial iris scanner in analyzing mode
+          // Radial iris scanner in analyzing or lensCalibrate mode
           const isScan = activeEmotion === 'analyzing';
+          const targetScan = isScan ? 0.92 : actScan;
           s.scanOpacity +=
-            ((isScan ? 0.92 : 0) - s.scanOpacity) * (1 - Math.exp(-10 * dt));
+            (targetScan - s.scanOpacity) * (1 - Math.exp(-10 * dt));
           s.scanAng = (s.scanAng + dt * 210) % 360;
           if (scanTickRef.current) {
             scanTickRef.current.style.opacity = s.scanOpacity.toFixed(3);
@@ -383,15 +497,19 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
               ? 10
               : activeEmotion === 'analyzing'
                 ? -8
-                : -22;
+                : -22 + actLidY;
           const tgtLidY = baseLidY + blinkCurve * 7;
           const tgtLidRot =
-            activeEmotion === 'suspicious' ? (targetX < s.eyeX ? -6.5 : 6.5) : 0;
+            activeEmotion === 'suspicious'
+              ? targetX < s.eyeX
+                ? -6.5
+                : 6.5
+              : actLidRot;
           const lidY = spring(s.lidY, tgtLidY, 0.2, 0.7);
           const lidRot = spring(s.lidRot, tgtLidRot, 0.2, 0.7);
 
           if (svgRef.current) {
-            svgRef.current.style.transform = `translate(calc(-50% + ${shakeX.toFixed(2)}px), calc(-50% + ${(happyBounceY + nodY).toFixed(2)}px)) rotate(${(wobAng + happyTilt).toFixed(2)}deg) scale(${(enterSc * sx).toFixed(4)}, ${(enterSc * sy).toFixed(4)})`;
+            svgRef.current.style.transform = `translate(calc(-50% + ${shakeX.toFixed(2)}px), calc(-50% + ${(floatY + happyBounceY + nodY).toFixed(2)}px)) rotate(${(headTilt + wobAng + happyTilt).toFixed(2)}deg) scale(${(enterSc * sx).toFixed(4)}, ${(enterSc * sy).toFixed(4)})`;
           }
 
           ringWrapRef.current?.setAttribute(
@@ -417,7 +535,7 @@ export const GiuseppeRig = forwardRef<RigHandle, GiuseppeRigProps>(
           );
           digitalGridRef.current?.setAttribute(
             'transform',
-            `rotate(${(-deg * 0.6).toFixed(2)})`
+            `rotate(${(deg * actGridMul).toFixed(2)})`
           );
           pupilRef.current?.setAttribute(
             'transform',

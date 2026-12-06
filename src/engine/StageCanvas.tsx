@@ -13,6 +13,7 @@ import type {
   EyeMetrics,
   HudAxisStatus,
   HudSnapshot,
+  IdleActName,
   IngredientKey,
   KeyboardNodeInfo,
   MarginaliaPayload,
@@ -128,6 +129,15 @@ interface SimState {
   lastDragActivityT: number;
   idleNextSwitchT: number;
   idleLook: { x: number; y: number };
+  idleAct: IdleActName;
+  idleActT: number;
+  idleActDur: number;
+  nextIdleActT: number;
+  idleActIdx: number;
+  inspectNodeId: IngredientKey | null;
+  swirlAngPrev: number | null;
+  swirlAccum: number;
+  swirlCooldown: number;
   forcedMood: EmotionName | null;
   moodTimer: number;
 }
@@ -246,6 +256,15 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         lastDragActivityT: 0,
         idleNextSwitchT: 0,
         idleLook: { x: 0, y: 0 },
+        idleAct: 'none',
+        idleActT: 0,
+        idleActDur: 2.2,
+        nextIdleActT: 2.8,
+        idleActIdx: 0,
+        inspectNodeId: null,
+        swirlAngPrev: null,
+        swirlAccum: 0,
+        swirlCooldown: 0,
         forcedMood: null,
         moodTimer: 0,
       };
@@ -443,11 +462,22 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         const shownLinks = isLab ? S.labDiscovered.size : linkCount;
         const isDragging = nodes.some((n) => n.drag !== null);
         const axes: HudAxisStatus[] = isLab
-          ? []
+          ? LAB_PAIRINGS.map((p) => ({
+              key: p.key,
+              a: p.a,
+              b: p.b,
+              axisLabel: p.axisLabel,
+              resLabel: p.resLabel,
+              title: p.title,
+              bonded: Boolean(S.bonds[p.key]),
+              linked: S.labDiscovered.has(p.key),
+            }))
           : keys.map((k) => {
               const p = activePairs[k];
               return {
                 key: k,
+                a: p.a,
+                b: p.b,
                 axisLabel: p.axisLabel,
                 resLabel: p.resLabel,
                 title: p.title,
@@ -524,6 +554,13 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         S.hintTimer = 0;
         S.hintLevel = 0;
         S.labDiscovered = new Set();
+        S.idleAct = 'none';
+        S.idleActT = 0;
+        S.nextIdleActT = 2.6;
+        S.inspectNodeId = null;
+        S.swirlAccum = 0;
+        S.swirlAngPrev = null;
+        S.swirlCooldown = 0;
         S.forcedMood = null;
         S.moodTimer = 0;
         propsRef.current.rigRef.current?.setFaded(false);
@@ -1570,12 +1607,45 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         }
 
         if (!S.complete || imp < 1) {
+          if (
+            !S.complete &&
+            S.idleAct === 'lensCalibrate' &&
+            S.inspectNodeId
+          ) {
+            const insp = findNode(S.inspectNodeId);
+            if (insp) {
+              const actP = clamp(S.idleActT / Math.max(0.1, S.idleActDur), 0, 1);
+              const reticleFade = Math.sin(actP * Math.PI);
+              ctx.save();
+              ctx.translate(insp.x, insp.y);
+              ctx.rotate(S.time * 0.9);
+              ctx.strokeStyle = `rgba(197,155,67,${(0.62 * reticleFade).toFixed(3)})`;
+              ctx.lineWidth = 1.25;
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.arc(0, 0, nodeR * 1.44, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              for (let tick = 0; tick < 4; tick++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.beginPath();
+                ctx.moveTo(nodeR * 1.32, 0);
+                ctx.lineTo(nodeR * 1.56, 0);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+          }
+
           for (const n of nodes) {
             if (n.drag === null) {
+              const isInspected =
+                S.idleAct === 'lensCalibrate' && S.inspectNodeId === n.id;
+              const inspScale = isInspected ? 1.04 : 1;
               drawBotanicalNode(ctx, n, {
                 nodeR,
                 alpha: 1 - imp * 0.75,
-                scale: 1 - imp * 0.7,
+                scale: (1 - imp * 0.7) * inspScale,
                 time: S.time,
                 anomShake: S.anomShake,
                 bonded: isNodeBonded(n, isLab),
@@ -1730,10 +1800,146 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           }
         }
 
+        if (S.swirlCooldown > 0) {
+          S.swirlCooldown = Math.max(0, S.swirlCooldown - dt);
+        }
+
+        // Playful cursor orbit detection around Giuseppe's eye
+        const hoverNearEye =
+          hoverPtr.active &&
+          !draggedNode &&
+          !S.complete &&
+          Math.hypot(hoverPtr.x - eye.x, hoverPtr.y - eye.y) < eye.r * 1.35;
+
+        if (hoverPtr.active && !draggedNode && !S.complete && S.swirlCooldown <= 0) {
+          const distEye = Math.hypot(hoverPtr.x - eye.x, hoverPtr.y - eye.y);
+          if (distEye > 18 && distEye < Math.min(W, H) * 0.42) {
+            const ang = Math.atan2(hoverPtr.y - eye.y, hoverPtr.x - eye.x);
+            if (S.swirlAngPrev !== null) {
+              let delta = ang - S.swirlAngPrev;
+              if (delta > Math.PI) delta -= Math.PI * 2;
+              if (delta < -Math.PI) delta += Math.PI * 2;
+              S.swirlAccum = S.swirlAccum * Math.exp(-1.4 * dt) + delta;
+              if (Math.abs(S.swirlAccum) > 4.4) {
+                S.swirlAccum = 0;
+                S.swirlCooldown = 3.5;
+                S.forcedMood = 'bonded';
+                S.moodTimer = 1.35;
+                S.sunbursts.push({
+                  x: eye.x,
+                  y: eye.y,
+                  R: eye.r * 1.35,
+                  life: 0,
+                  dur: 1.15,
+                });
+                propsRef.current.rigRef.current?.triggerPlayfulSwirl?.();
+                organicAudio.happyChime();
+              }
+            }
+            S.swirlAngPrev = ang;
+          } else {
+            S.swirlAngPrev = null;
+            S.swirlAccum *= Math.exp(-2.2 * dt);
+          }
+        } else {
+          S.swirlAngPrev = null;
+          S.swirlAccum = 0;
+        }
+
         const cursorIdle =
-          !draggedNode && (S.time - S.lastCursorMoveT >= 5.0 || !hoverPtr.active);
-        if (cursorIdle && S.time >= S.idleNextSwitchT) {
-          S.idleNextSwitchT = S.time + 2.2 + Math.random() * 1.3;
+          !draggedNode && (S.time - S.lastCursorMoveT >= 2.4 || !hoverPtr.active);
+
+        if (draggedNode || S.complete || !cursorIdle) {
+          if (draggedNode || S.complete) {
+            S.idleAct = 'none';
+            S.inspectNodeId = null;
+          }
+        } else if (isStarted) {
+          if (S.idleAct !== 'none') {
+            S.idleActT += dt;
+            if (S.idleAct === 'curiousTilt' && S.inspectNodeId) {
+              const nA = findNode(S.inspectNodeId);
+              const partner = nA ? partnerOf(nA) : undefined;
+              const focusNode =
+                S.idleActT < S.idleActDur * 0.5 ? nA : (partner ?? nA);
+              if (focusNode) {
+                S.idleLook.x = focusNode.x;
+                S.idleLook.y = focusNode.y;
+              }
+            } else if (S.idleAct === 'figureEight') {
+              const fp = clamp(S.idleActT / Math.max(0.1, S.idleActDur), 0, 1);
+              S.idleLook.x = eye.x + Math.sin(fp * Math.PI * 2) * Math.min(W * 0.22, 150);
+              S.idleLook.y = eye.y + Math.sin(fp * Math.PI * 4) * Math.min(H * 0.14, 80);
+            } else if (S.idleAct === 'friendlySmile') {
+              S.idleLook.x = eye.x;
+              S.idleLook.y = eye.y + 4;
+            }
+            if (S.idleActT >= S.idleActDur) {
+              S.idleAct = 'none';
+              S.inspectNodeId = null;
+              S.nextIdleActT = 3.2 + Math.random() * 2.4;
+            }
+          } else {
+            S.nextIdleActT -= dt;
+            if (S.nextIdleActT <= 0) {
+              const rot: IdleActName[] = [
+                'lensCalibrate',
+                'curiousTilt',
+                'friendlySmile',
+                'playfulSpin',
+                'figureEight',
+              ];
+              const isSleepy = S.time - S.lastDragActivityT > 16 && Math.random() < 0.35;
+              const picked: IdleActName = isSleepy
+                ? 'sleepyNod'
+                : rot[S.idleActIdx % rot.length];
+              S.idleActIdx++;
+              S.idleAct = picked;
+              S.idleActT = 0;
+              S.inspectNodeId = null;
+
+              if (picked === 'lensCalibrate') {
+                S.idleActDur = 2.2;
+                const unlinked = nodes.filter(
+                  (n) => n.enterDone && !isNodeLinked(n, isLab)
+                );
+                const pick =
+                  unlinked[Math.floor(Math.random() * unlinked.length)] ?? nodes[0];
+                if (pick) {
+                  S.inspectNodeId = pick.id;
+                  S.idleLook.x = pick.x;
+                  S.idleLook.y = pick.y;
+                  organicAudio.shutterClick();
+                }
+              } else if (picked === 'curiousTilt') {
+                S.idleActDur = 2.4;
+                const unbonded = nodes.filter(
+                  (n) => n.enterDone && !isNodeBonded(n, isLab) && n.role === 'partner'
+                );
+                const pick = unbonded[Math.floor(Math.random() * unbonded.length)];
+                if (pick) {
+                  S.inspectNodeId = pick.id;
+                  S.idleLook.x = pick.x;
+                  S.idleLook.y = pick.y;
+                }
+              } else if (picked === 'playfulSpin') {
+                S.idleActDur = 1.9;
+                organicAudio.curiousChirp();
+              } else if (picked === 'figureEight') {
+                S.idleActDur = 2.9;
+              } else if (picked === 'friendlySmile') {
+                S.idleActDur = 2.2;
+                S.idleLook.x = eye.x;
+                S.idleLook.y = eye.y + 4;
+              } else {
+                S.idleActDur = 2.8;
+              }
+            }
+          }
+        }
+
+        if (cursorIdle && S.idleAct === 'none' && S.time >= S.idleNextSwitchT) {
+          S.idleNextSwitchT = S.time + 2.0 + Math.random() * 1.2;
           const pool = nodes.filter((n) => n.enterDone);
           if (pool.length && Math.random() < 0.72) {
             const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1775,6 +1981,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
         const pupilBoost =
           draggedNode && maxProx > 0.55 && !anticipatingAnomaly ? 0.14 : 0;
         const focusColor = draggedNode ? draggedNode.col : '#E8CE82';
+        const idleActP =
+          S.idleAct !== 'none'
+            ? clamp(S.idleActT / Math.max(0.1, S.idleActDur), 0, 1)
+            : 0;
         propsRef.current.rigRef.current?.update(
           dt,
           mood,
@@ -1782,7 +1992,10 @@ export const StageCanvas = forwardRef<StageHandle, StageCanvasProps>(
           lookY,
           S.time,
           pupilBoost,
-          focusColor
+          focusColor,
+          S.idleAct,
+          idleActP,
+          hoverNearEye
         );
 
         render(dt);

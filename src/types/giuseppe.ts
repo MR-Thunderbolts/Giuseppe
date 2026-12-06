@@ -34,6 +34,15 @@ export type EmotionName =
   | 'synthesis'
   | 'anomaly';
 
+export type IdleActName =
+  | 'none'
+  | 'lensCalibrate'
+  | 'curiousTilt'
+  | 'playfulSpin'
+  | 'figureEight'
+  | 'friendlySmile'
+  | 'sleepyNod';
+
 export type IconName =
   | 'ico-milk'
   | 'ico-mayo'
@@ -158,6 +167,8 @@ export interface MarginaliaPayload {
 
 export interface HudAxisStatus {
   key: string;
+  a: IngredientKey;
+  b: IngredientKey;
   axisLabel: string;
   resLabel: string;
   title: string;
@@ -199,12 +210,16 @@ export interface RigHandle {
     targetY: number,
     tNow: number,
     pupilBoost?: number,
-    focusColor?: string
+    focusColor?: string,
+    idleAct?: IdleActName,
+    idleActP?: number,
+    hoverNearEye?: boolean
   ) => void;
   layout: (x: number, y: number, rigSz: number) => void;
   triggerBond: (isSynthesis?: boolean) => void;
   triggerAnomaly: () => void;
   triggerSwitchPulse: () => void;
+  triggerPlayfulSwirl?: () => void;
   setFaded: (faded: boolean) => void;
 }
 
